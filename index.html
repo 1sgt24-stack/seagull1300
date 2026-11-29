@@ -1277,7 +1277,31 @@ async function init(){
   seedOnce().catch(()=>{});
 }
 init();
-if("serviceWorker" in navigator && location.protocol==="https:"){ window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js").catch(()=>{})); }
+/* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
+const APP_VERSION="20261129-132604";
+let swReg=null;
+if("serviceWorker" in navigator && location.protocol==="https:"){
+  window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
+}
+const busy=()=>!$("#veil").hidden||["INPUT","TEXTAREA","SELECT"].includes((document.activeElement||{}).tagName);
+async function checkUpdate(){
+  if(location.protocol!=="https:") return;
+  try{
+    const r=await fetch("version.json?t="+Date.now(),{cache:"no-store"}); if(!r.ok) return;
+    const {v}=await r.json(); if(!v||v===APP_VERSION) return;
+    let tried=""; try{tried=sessionStorage.getItem("gullTried")||""}catch(e){}
+    if(tried===v) return; // 같은 버전으로 이미 한 번 다시 열었으면 반복하지 않음 (서버 반영 대기)
+    if(busy()){ setTimeout(checkUpdate,15000); return; }
+    try{sessionStorage.setItem("gullTried",v)}catch(e){}
+    toast("새 버전으로 업데이트하는 중…");
+    try{ if(swReg) await swReg.update(); }catch(e){}
+    setTimeout(()=>location.reload(),900);
+  }catch(e){}
+}
+document.addEventListener("visibilitychange",()=>{ if(document.visibilityState==="visible") checkUpdate(); });
+window.addEventListener("focus",checkUpdate);
+setInterval(checkUpdate,30*60*1000);
+setTimeout(checkUpdate,3000);
 </script>
 </body>
 </html>
