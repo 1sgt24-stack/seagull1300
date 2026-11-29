@@ -335,6 +335,21 @@ select{appearance:auto}
 .gal-h small{font-size:13px;color:var(--muted);font-weight:500}
 #yearChips .tab small{font-family:var(--f-num);opacity:.75}
 .pthumb .pdate{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;border-radius:4px;padding:1px 5px}
+.badges{display:block}
+.bd-h{font-size:15px;margin:4px 0 10px;display:flex;gap:6px;align-items:baseline}
+.bd-h small{color:var(--muted);font-weight:500;font-size:13px}
+.next-badges{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-bottom:18px}
+@media (max-width:640px){.next-badges{grid-template-columns:minmax(0,1fr)}}
+.nb{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:10px 12px}
+.nb > div{flex:1}
+.nb b{font-size:14px;display:block;margin-bottom:4px}
+.nb small{font-size:12px;color:var(--muted);display:block;margin-top:4px}
+.nb .medal{width:44px;height:44px;font-size:24px;flex:none;filter:grayscale(.6);opacity:.8}
+.badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.medal.t-bronze{box-shadow:0 0 0 3px #C88A5A}
+.medal.t-silver{box-shadow:0 0 0 3px #A9B4BC}
+.medal.t-gold{box-shadow:0 0 0 3px #E2B43A}
+.medal.t-diamond{box-shadow:0 0 0 3px #6CC3E8}
 </style>
 </head>
 <body>
@@ -1067,6 +1082,65 @@ function challenges(D){
     {k:"brick",n:"브릭",col:"var(--warn)",val:b4.brick,target:nBrick,u:"회",txt:`4주 안에 브릭 ${nBrick}회`,done:b4.brick>=4}
   ];
 }
+
+/* ===== 단계형 배지: 받은 배지는 쌓이고, 달성하면 다음 단계가 자동으로 생김 ===== */
+const LAD=(arr,step)=>i=>i<arr.length?arr[i]:arr[arr.length-1]+step*(i-arr.length+1);
+const TIER=i=>i<2?"bronze":i<4?"silver":i<6?"gold":"diamond";
+const TIER_KO={bronze:"동",silver:"은",gold:"금",diamond:"다이아"};
+/* stream: [{d,v}] 날짜순, v는 누적/최고값(줄지 않음) */
+function climb(stream,thr,maxT=60){
+  const earned=[]; let i=0, cur=stream.length?stream[stream.length-1].v:0;
+  for(const p of stream){ while(i<maxT&&p.v>=thr(i)-1e-9){earned.push({tier:i,thr:thr(i),d:p.d});i++} }
+  return {earned,next:{tier:i,thr:thr(i),cur}};
+}
+function monthStream(k,start){ // 월 단위 누적 (2023년 말 값부터)
+  const out=[]; let acc=start; const t=today();
+  if(start) out.push({d:"2023-12",v:acc});
+  for(let y=2024;y<=t.getFullYear();y++){const mt=monthTotals(y);for(let m=0;m<12;m++){ if(y===t.getFullYear()&&m>t.getMonth())break; acc+=mt[k][m]; out.push({d:`${y}-${pad(m+1)}`,v:acc}); }}
+  return out;
+}
+function badgeBook(D,hist){
+  const dates=Object.keys(D).sort(), B=[], next=[];
+  const runMax=(f)=>{let m=0;return dates.map(d=>{m=Math.max(m,f(D[d]));return {d,v:m}})};
+  const runCnt=(f)=>{let c=0;return dates.map(d=>{c+=f(D[d]);return {d,v:c}})};
+  const add=(cat,ic,stream,thr,name,unit)=>{const r=climb(stream,thr);
+    r.earned.forEach(e=>B.push({id:`${cat}-${e.tier}`,cat,ic,n:name(e.thr),tier:TIER(e.tier),d:e.d}));
+    next.push({id:`${cat}-${r.next.tier}`,cat,ic,n:name(r.next.thr),tier:TIER(r.next.tier),cur:r.next.cur,thr:r.next.thr,unit,step:r.next.tier+1});};
+  const km=x=>Number.isInteger(x)?x.toLocaleString():fmt(x,1);
+  add("run1","🏃",runMax(o=>o.maxRun),LAD([10,15,21,25,30,35,42],5),t=>t===21?"하프 거리 런":t===42?"풀코스 거리 런":`한 번에 ${km(t)}km 런`,"km");
+  add("swim1","🏊",runMax(o=>o.maxSwim),LAD([1000,1500,1900,2500,3000,3800],1000),t=>t===1900?"레이스 거리 연속 수영":t===3800?"풀코스 거리 연속 수영":`한 번에 ${t.toLocaleString()}m 수영`,"m");
+  add("bike1","🚴",runMax(o=>o.maxBike),LAD([50,70,90,100,120,150,180],30),t=>t===90?"70.3 사이클 거리":t===180?"풀코스 사이클 거리":`한 번에 ${t}km 라이딩`,"km");
+  add("brick","⚡",runCnt(o=>o.brick?1:0),LAD([1,3,5,10,20,30],10),t=>`브릭 ${t}회`,"회");
+  add("runT","🏆",monthStream("run",SUMMARY.y2023.run),LAD([1000,2000,3000,4000,5000],1000),t=>`누적 런 ${t.toLocaleString()}km`,"km");
+  add("bikeT","🚵",monthStream("bike",SUMMARY.y2023.bike),LAD([500,1000,2000,3000,4000,5000],1000),t=>`누적 사이클 ${t.toLocaleString()}km`,"km");
+  add("swimT","🌊",monthStream("swim",0),LAD([50,100,150,200],50),t=>`누적 수영 ${t}km`,"km");
+  {let r=0,b=0;const st=hist.map(h=>{r=h.ok?r+1:0;b=Math.max(b,r);return {d:ymd(addDays(h.mon,6)),v:b}});
+   add("streak","🔗",st,LAD([3,5,10,15,20,26,52],13),t=>`${t}주 연속 미션`,"주");}
+  {let c=0;const st=hist.map(h=>{if(h.all)c++;return {d:ymd(addDays(h.mon,6)),v:c}});
+   add("allc","⭐",st,LAD([1,3,5,10,20,30],10),t=>`주간 미션 올클리어 ${t}회`,"회");}
+  {let c=0;const st=Object.keys(checks).sort().filter(k=>checks[k]&&checks[k].done).map(k=>({d:k,v:++c}));
+   add("care","💤",st,LAD([5,10,30,50,100],50),t=>`관리 미션 ${t}회`,"회");}
+  {let c=0;const st=monthStream("run",0).map((p,i,a)=>{const v=p.v-(i?a[i-1].v:0);if(v>=100)c++;return {d:p.d,v:c}});
+   add("m100","📅",st,LAD([1,3,6,12,24],12),t=>`한 달 런 100km ${t}회`,"회");}
+  // 해마다 새로 받는 배지
+  const Y=YEAR();
+  const yearly=(k,ic,ths,label)=>{for(let y=2024;y<=Y;y++){const mt=monthTotals(y);let acc=0;const st=mt[k].map((v,m)=>({d:`${y}-${pad(m+1)}`,v:(acc+=v)}));
+    if(k==="swim"&&y===2024) continue;
+    const r=climb(st,i=>ths[i]??Infinity,ths.length);
+    r.earned.forEach(e=>B.push({id:`y${k}${y}-${e.tier}`,cat:"year",ic,n:`${y} 한 해 ${label} ${e.thr.toLocaleString()}km`,tier:TIER(e.tier+1),d:e.d}));
+    if(y===Y&&r.next.tier<ths.length) next.push({id:`y${k}${y}-${r.next.tier}`,cat:"year",ic,n:`${y} 한 해 ${label} ${ths[r.next.tier].toLocaleString()}km`,tier:TIER(r.next.tier+1),cur:r.next.cur,thr:ths[r.next.tier],unit:"km"});}};
+  yearly("run","🗓️",[500,1000,1300,1500,2000],"런"); yearly("bike","🗓️",[1000,2000,3000,4000],"사이클"); yearly("swim","🗓️",[30,50,100,130],"수영");
+  {const days={};for(const d of dates){const o=D[d];if(o.run||o.bike||o.swim||o.weight){const y=d.slice(0,4);(days[y]=days[y]||[]).push(d)}}
+   const ths=[100,150,200,250];
+   for(const y of Object.keys(days)){const st=days[y].map((d,i)=>({d,v:i+1}));const r=climb(st,i=>ths[i]??Infinity,ths.length);
+     r.earned.forEach(e=>B.push({id:`days${y}-${e.tier}`,cat:"year",ic:"💯",n:`${y} 운동 ${e.thr}일`,tier:TIER(e.tier+1),d:e.d}));
+     if(+y===Y&&r.next.tier<ths.length) next.push({id:`days${y}-${r.next.tier}`,cat:"year",ic:"💯",n:`${y} 운동 ${ths[r.next.tier]}일`,tier:TIER(r.next.tier+1),cur:r.next.cur,thr:ths[r.next.tier],unit:"일"});}}
+  B.sort((a,b)=>b.d.localeCompare(a.d));
+  next.sort((a,b)=>(b.cur/b.thr)-(a.cur/a.thr));
+  return {earned:B,next};
+}
+let badgeAll=false;
+document.addEventListener("click",e=>{const b=e.target.closest("#badgeMore");if(!b)return;badgeAll=!badgeAll;renderMissions()});
 function badgeList(D,hist){
   const dates=Object.keys(D).sort();
   const first=f=>{for(const d of dates) if(f(D[d])) return d; return null};
@@ -1189,16 +1263,21 @@ function renderMissions(){
   $("#challenges").innerHTML=ch.map(c=>{const p=c.val/c.target*100, cur=c.u==="m"?Math.round(c.val).toLocaleString():fmt(c.val,c.u==="회"?0:1);
     return `<div class="ms ${c.done?'done':''}"><div class="ms-h"><span class="dot" style="background:${c.col}"></span><h3>${c.n}</h3>${c.done?'<span class="chip good">최고 단계</span>':''}</div>
       <p class="ms-goal">${esc(c.txt)}</p>${bar(p,c.col)}<p class="muted ms-why">최근 ${c.u==="회"?"4주":"8주"} 최고 ${cur}${c.u}</p></div>`}).join("");
-  const bl=badgeList(D,hist), got=bl.filter(x=>x.d);
-  $("#badgeCount").textContent=`${got.length}/${bl.length}개 획득`;
-  $("#badges").innerHTML=bl.map(x=>`<div class="badge ${x.d?'on':''}" title="${esc(x.n)}"><span class="medal">${x.ic}</span><b>${esc(x.n)}</b><small>${x.d?esc(x.d.replace(/-/g,'.')):esc(x.hint)}</small></div>`).join("");
+  const bb=badgeBook(D,hist), got=bb.earned;
+  $("#badgeCount").textContent=`획득 ${got.length}개 · 달성하면 다음 단계가 자동으로 생겨요`;
+  const shown=badgeAll?got:got.slice(0,12);
+  const fmtN=(v,u)=>u==="m"?Math.round(v).toLocaleString():u==="km"?fmt(v,v<100?1:0):Math.floor(v).toLocaleString();
+  $("#badges").innerHTML=`<h4 class="bd-h">다음 배지</h4><div class="next-badges">${bb.next.slice(0,8).map(x=>`<div class="nb"><span class="medal t-${x.tier}">${x.ic}</span><div style="min-width:0"><b>${esc(x.n)}</b>${bar(x.cur/x.thr*100,"var(--accent)")}<small>${fmtN(x.cur,x.unit)} / ${fmtN(x.thr,x.unit)}${x.unit} · ${TIER_KO[x.tier]}</small></div></div>`).join("")}</div>
+    <h4 class="bd-h">획득한 배지 <small>${got.length}개</small></h4>
+    <div class="badge-grid">${shown.map(x=>`<div class="badge on t-${x.tier}" title="${esc(x.n)}"><span class="medal t-${x.tier}">${x.ic}</span><b>${esc(x.n)}</b><small>${esc(x.d.replace(/-/g,'.'))} · ${TIER_KO[x.tier]}</small></div>`).join("")||'<p class="muted">아직 받은 배지가 없어요.</p>'}</div>
+    ${got.length>12?`<button class="btn ghost sm" type="button" id="badgeMore" style="margin-top:10px">${badgeAll?'접기':`전체 ${got.length}개 보기`}</button>`:''}`;
   // 달성 축하
-  const sig={wk:wk.list.filter(x=>x.done).map(x=>x.k),ch:ch.map(c=>c.target),badges:got.map(x=>x.n),lv};
+  const sig={wk:wk.list.filter(x=>x.done).map(x=>x.k),ch:ch.map(c=>c.target),badges:got.map(x=>x.id),names:Object.fromEntries(got.map(x=>[x.id,x.n])),lv};
   if(logsLoaded&&prevMs&&Date.now()-justSaved<10000){
     const msg=[];
     sig.wk.filter(k=>!prevMs.wk.includes(k)).forEach(k=>msg.push(`이번 주 ${({run:"달리기",bike:"사이클",swim:"수영",weight:"웨이트"})[k]} 미션 달성!`));
     ch.forEach((c,i)=>{if(c.target>prevMs.ch[i]&&c.k!=="brick")msg.push(`도전 미션 성공: ${c.n} 다음 단계로!`)});
-    sig.badges.filter(n=>!prevMs.badges.includes(n)).forEach(n=>msg.push(`새 배지: ${n}`));
+    sig.badges.filter(n=>!prevMs.badges.includes(n)).forEach(n=>msg.push(`새 배지: ${sig.names[n]}`));
     if(sig.lv>prevMs.lv) msg.push(`레벨 업! Lv.${sig.lv+1} ${LEVELS[Math.min(sig.lv,LEVELS.length-1)]}`);
     if(msg.length) setTimeout(()=>toast("🎉 "+msg.join(" · ")),300);
   }
@@ -1427,7 +1506,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261129-134211";
+const APP_VERSION="20261129-135807";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
