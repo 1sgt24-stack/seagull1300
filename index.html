@@ -211,7 +211,7 @@ legend{font-size:13px;font-weight:600;padding:0 6px}
 @media (max-width:640px){.race{grid-template-columns:minmax(0,1fr)}}
 
 /* gallery */
-.gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+#gallery .gallery{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
 @media (max-width:860px){.gallery{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .gallery figure{margin:0;position:relative;border-radius:var(--r);overflow:hidden;background:var(--surface-2);aspect-ratio:4/5;max-width:100%}
 .gallery img{width:100%;height:100%;object-fit:cover;display:block}
@@ -329,6 +329,12 @@ select{appearance:auto}
 .tm-li{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px;position:relative;z-index:1}
 .tm-side{font-size:13px!important;border-top:1px dashed rgba(255,255,255,.25);padding-top:8px}
 .today-card .btn.done{background:#23845A}
+.gal-year{margin-bottom:22px}
+@media (max-width:860px){#gallery .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#gallery figcaption{font-size:11.5px;padding:18px 7px 6px}}
+.gal-h{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:22px;font-weight:700}
+.gal-h small{font-size:13px;color:var(--muted);font-weight:500}
+#yearChips .tab small{font-family:var(--f-num);opacity:.75}
+.pthumb .pdate{position:absolute;left:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10.5px;border-radius:4px;padding:1px 5px}
 </style>
 </head>
 <body>
@@ -495,7 +501,8 @@ select{appearance:auto}
   <div class="years" id="years"></div>
 
   <div class="sec-head" style="margin-top:40px;margin-bottom:14px"><div><h3>대회 사진</h3><p class="muted" style="font-size:13px">휴대폰 사진을 올리면 자동으로 줄여서 저장해요. 사진을 누르면 크게 보고 지울 수 있어요.</p></div><button class="btn sm" type="button" data-open="photo">+ 사진 추가</button></div>
-  <div class="gallery" id="gallery"></div>
+  <div class="tabs" id="yearChips" role="group" aria-label="연도" style="margin-bottom:12px"></div>
+  <div id="gallery"></div>
 </div></section>
 
 <section id="goals"><div class="wrap">
@@ -591,7 +598,7 @@ select{appearance:auto}
       <div class="fields">
         <label for="pFile" class="span2">사진 (여러 장 선택 가능, 최대 20장)<input type="file" id="pFile" accept="image/*" multiple></label>
         <label for="pCap" class="span2">설명 (고른 사진 모두에 붙어요)<input type="text" id="pCap" placeholder="예) 2027 고성 70.3"></label>
-        <label for="pDate">날짜<input type="date" id="pDate"></label>
+        <label for="pDate" class="span2">날짜 (사진에 촬영 날짜가 있으면 그 날짜로 자동 정리돼요)<input type="date" id="pDate"></label>
       </div>
       <div class="pgrid" id="pGrid" hidden></div>
       <div class="actions"><button class="btn" type="submit" id="pSave">사진 올리기</button><span class="status" id="pStatus" role="status"></span></div>
@@ -600,7 +607,11 @@ select{appearance:auto}
     <div id="photoView" hidden>
       <img id="pvImg" alt="" style="width:100%;max-height:70vh;object-fit:contain;border-radius:8px;background:var(--surface-2)">
       <p id="pvCap" style="margin-top:8px"></p>
-      <div class="actions"><button class="btn danger" type="button" id="pvDel" hidden>이 사진 삭제</button><span class="status" id="pvStatus" role="status"></span></div>
+      <div class="fields" id="pvEdit" hidden>
+        <label for="pvCapIn" class="span2">설명<input type="text" id="pvCapIn"></label>
+        <label for="pvDateIn">날짜 (바꾸면 그 연도로 옮겨져요)<input type="date" id="pvDateIn"></label>
+      </div>
+      <div class="actions"><button class="btn" type="button" id="pvSave" hidden>저장</button><button class="btn danger" type="button" id="pvDel" hidden>이 사진 삭제</button><span class="status" id="pvStatus" role="status"></span></div>
     </div>
   </div>
 </div>
@@ -829,11 +840,48 @@ function renderYears(){
     <dt style="color:var(--swim)">수영</dt><dd>${o.swim==null?'<span class="muted">-</span>':fmt(o.swim,1)+'km'}</dd></dl></div>`).join("");
 }
 
+/* 사진: 연도별로 묶어 최신 연도부터, 연도 안에서는 최신 날짜부터 */
+let galYear="all";
 function renderGallery(){
-  const mine=[...photos].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));
-  const a=mine.map(p=>`<figure role="button" tabindex="0" data-photo="${esc(p.id)}"><img src="${p.data}" alt="${esc(p.caption||'대회 사진')}" loading="lazy"><figcaption>${esc(p.caption||'')}${p.date?`<small>${esc(p.date.replace(/-/g,'.'))}</small>`:''}</figcaption></figure>`);
-  const b=BASE_PHOTOS.map((p,i)=>`<figure role="button" tabindex="0" data-base="${i}"><img src="${p.src}" alt="${esc(p.cap)}" loading="lazy" style="object-position:${p.pos}"><figcaption>${esc(p.cap)}</figcaption></figure>`);
-  $("#gallery").innerHTML=a.concat(b).join("");
+  const fig=p=>`<figure role="button" tabindex="0" data-photo="${esc(p.id)}"><img src="${p.data}" alt="${esc(p.caption||'대회 사진')}" loading="lazy"><figcaption>${esc(p.caption||'')}${p.date?`<small>${esc(p.date.replace(/-/g,'.'))}</small>`:''}</figcaption></figure>`;
+  const groups={};
+  for(const p of photos){const y=(p.date||p.createdAt||"").slice(0,4)||"날짜 없음";(groups[y]=groups[y]||[]).push(p)}
+  const years=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
+  for(const y of years) groups[y].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));
+  if(galYear!=="all"&&galYear!=="base"&&!groups[galYear]) galYear="all";
+  const chip=(v,label,n)=>`<button class="tab" type="button" data-gy="${v}" aria-pressed="${galYear===v}">${label}${n!=null?` <small>${n}</small>`:''}</button>`;
+  $("#yearChips").innerHTML=chip("all","전체",photos.length+BASE_PHOTOS.length)+years.map(y=>chip(y,y==="날짜 없음"?y:`${y}년`,groups[y].length)).join("")+chip("base","예전 사진",BASE_PHOTOS.length);
+  const sec=(title,n,html)=>`<div class="gal-year"><h4 class="gal-h"><span class="num">${title}</span><small>${n}장</small></h4><div class="gallery">${html}</div></div>`;
+  const base=BASE_PHOTOS.map((p,i)=>`<figure role="button" tabindex="0" data-base="${i}"><img src="${p.src}" alt="${esc(p.cap)}" loading="lazy" style="object-position:${p.pos}"><figcaption>${esc(p.cap)}</figcaption></figure>`).join("");
+  let html="";
+  for(const y of years) if(galYear==="all"||galYear===y) html+=sec(y==="날짜 없음"?y:`${y}`,groups[y].length,groups[y].map(fig).join(""));
+  if(galYear==="all"||galYear==="base") html+=sec("예전 사진",BASE_PHOTOS.length,base);
+  $("#gallery").innerHTML=html;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-gy]");if(!b)return;galYear=b.dataset.gy;renderGallery()});
+
+/* 사진 촬영 날짜(EXIF DateTimeOriginal) 읽기 - 없으면 null */
+async function exifDate(file){
+  try{
+    const buf=await file.slice(0,262144).arrayBuffer(), v=new DataView(buf);
+    if(v.getUint16(0)!==0xFFD8) return null;
+    let o=2;
+    while(o+4<v.byteLength){
+      const mk=v.getUint16(o), len=v.getUint16(o+2);
+      if(mk===0xFFE1&&v.getUint32(o+4)===0x45786966){
+        const t=o+10, le=v.getUint16(t)===0x4949, g16=x=>v.getUint16(x,le), g32=x=>v.getUint32(x,le);
+        const readIFD=(off,want)=>{const n=g16(t+off),res={};for(let i=0;i<n;i++){const e=t+off+2+i*12,tag=g16(e);if(want.includes(tag))res[tag]=e}return res};
+        const str=e=>{const cnt=g32(e+4),off=cnt>4?t+g32(e+8):e+8;let s="";for(let i=0;i<cnt-1&&off+i<v.byteLength;i++)s+=String.fromCharCode(v.getUint8(off+i));return s};
+        const i0=readIFD(g32(t+4),[0x8769,0x0132]);
+        let d=null;
+        if(i0[0x8769]){const ex=readIFD(g32(i0[0x8769]+8),[0x9003,0x9004]);const e=ex[0x9003]||ex[0x9004];if(e)d=str(e)}
+        if(!d&&i0[0x0132]) d=str(i0[0x0132]);
+        const m=d&&d.match(/^(\d{4}):(\d{2}):(\d{2})/); return m&&+m[1]>1990?`${m[1]}-${m[2]}-${m[3]}`:null;
+      }
+      if((mk&0xFF00)!==0xFF00) break; o+=2+len;
+    }
+  }catch(e){}
+  return null;
 }
 
 function fillGoalForm(){
@@ -1201,6 +1249,7 @@ function openSheet(kind,id){
     const p=id.base!=null?{data:BASE_PHOTOS[id.base].src,caption:BASE_PHOTOS[id.base].cap,base:true}:photos.find(x=>x.id===id.id);
     if(!p) return;
     $("#sheetTitle").textContent="사진"; $("#pvImg").src=p.data; $("#pvCap").textContent=(p.caption||"")+(p.date?` · ${p.date.replace(/-/g,'.')}`:"");
+    $("#pvEdit").hidden=$("#pvSave").hidden=!!p.base; $("#pvCapIn").value=p.caption||""; $("#pvDateIn").value=p.date||""; $("#pvSave").dataset.id=p.id||"";
     $("#pvDel").hidden=!!p.base; $("#pvDel").dataset.id=p.id||""; resetDel("#pvDel"); $("#pvStatus").textContent=""; $("#photoView").hidden=false;
   }
   $("#veil").hidden=false; document.body.classList.add("locked");
@@ -1302,7 +1351,7 @@ let pending=[], preparing=0;
 const MAX_PHOTOS=20;
 function renderPending(){
   const g=$("#pGrid"); g.hidden=!pending.length&&!preparing;
-  g.innerHTML=pending.map((d,i)=>`<div class="pthumb"><img src="${d}" alt="선택한 사진 ${i+1}"><button type="button" data-prm="${i}" aria-label="${i+1}번째 사진 빼기">×</button></div>`).join("")+(preparing?`<div class="pthumb wait">준비 중 ${preparing}장</div>`:"");
+  g.innerHTML=pending.map((d,i)=>`<div class="pthumb"><img src="${d.data}" alt="선택한 사진 ${i+1}">${d.date?`<span class="pdate">${d.date.replace(/-/g,".")}</span>`:""}<button type="button" data-prm="${i}" aria-label="${i+1}번째 사진 빼기">×</button></div>`).join("")+(preparing?`<div class="pthumb wait">준비 중 ${preparing}장</div>`:"");
   $("#pSave").textContent=pending.length>1?`사진 ${pending.length}장 올리기`:"사진 올리기";
 }
 $("#pGrid").addEventListener("click",e=>{const b=e.target.closest("[data-prm]");if(!b)return;pending.splice(+b.dataset.prm,1);renderPending();$("#pStatus").textContent=pending.length?`${pending.length}장 선택됨`:""});
@@ -1312,7 +1361,7 @@ $("#pFile").addEventListener("change",async()=>{
   if(room<=0){$("#pStatus").textContent=`한 번에 ${MAX_PHOTOS}장까지 올릴 수 있어요.`;return}
   const skipped=Math.max(0,files.length-room); files=files.slice(0,room);
   let failed=0; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
-  for(const f of files){ try{pending.push(await shrink(f))}catch(err){failed++} preparing--; renderPending(); }
+  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await shrink(f),date:dt})}catch(err){failed++} preparing--; renderPending(); }
   $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
 });
 $("#photoForm").addEventListener("submit",async e=>{
@@ -1324,7 +1373,7 @@ $("#photoForm").addEventListener("submit",async e=>{
   try{
     for(let i=0;i<total;i++){
       $("#pStatus").textContent=`올리는 중 ${i+1}/${total}`;
-      const x=await settle(fdb.collection(COL.photos).doc(uid()).set({data:pending[i],caption:cap,date,createdAt:new Date(base+i).toISOString()}));
+      const x=await settle(fdb.collection(COL.photos).doc(uid()).set({data:pending[i].data,caption:cap,date:pending[i].date||date,createdAt:new Date(base+i).toISOString()}));
       if(x==="queued") queued=true; done++;
     }
     pending=[]; renderPending(); closeSheet();
@@ -1334,6 +1383,8 @@ $("#photoForm").addEventListener("submit",async e=>{
     $("#pStatus").textContent=`${done}장 올리고 ${pending.length}장은 못 올렸어요. 다시 눌러 주세요.`;
   }finally{$("#pSave").disabled=false}
 });
+$("#pvSave").addEventListener("click",async e=>{const b=e.currentTarget; if(!fdb) return; b.disabled=true;
+  try{await settle(fdb.collection(COL.photos).doc(b.dataset.id).update({caption:$("#pvCapIn").value.trim(),date:$("#pvDateIn").value||ymd(today())}));closeSheet();toast("사진 정보를 바꿨어요")}catch(err){$("#pvStatus").textContent="저장하지 못했습니다."} finally{b.disabled=false}});
 $("#pvDel").addEventListener("click",async e=>{const b=e.currentTarget; if(!armed(b)||!fdb) return; b.disabled=true;
   try{await settle(fdb.collection(COL.photos).doc(b.dataset.id).delete());closeSheet();toast("사진을 삭제했어요")}catch(err){b.disabled=false;$("#pvStatus").textContent="삭제하지 못했습니다."}});
 
@@ -1376,7 +1427,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261129-133756";
+const APP_VERSION="20261129-134211";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
