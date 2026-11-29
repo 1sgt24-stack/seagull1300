@@ -323,6 +323,12 @@ select{appearance:auto}
 .rc.sm b{font-size:18px}
 .delta{font-size:12px;font-weight:600;color:var(--muted)}
 .delta.up{color:var(--good)} .delta.down{color:var(--bad)}
+.checks.pool{gap:6px 10px}
+.checks.pool label{background:var(--surface-2);border-radius:999px;padding:4px 10px;font-size:13px}
+.ms.rest{background:var(--surface-2);border-style:dashed}
+.tm-li{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px;position:relative;z-index:1}
+.tm-side{font-size:13px!important;border-top:1px dashed rgba(255,255,255,.25);padding-top:8px}
+.today-card .btn.done{background:#23845A}
 </style>
 </head>
 <body>
@@ -523,6 +529,13 @@ select{appearance:auto}
       <label for="rBike">사이클<input type="number" id="rBike" min="0" step="1" inputmode="numeric"></label>
       <label for="rRun">달리기<input type="number" id="rRun" min="0" step="1" inputmode="numeric"></label>
     </div></fieldset>
+    <fieldset><legend>정기 휴식 요일 (이날은 휴식·관리 미션)</legend>
+      <div class="checks pool" id="restDow"><label><input type="checkbox" value="1"> 월</label><label><input type="checkbox" value="2"> 화</label><label><input type="checkbox" value="3"> 수</label><label><input type="checkbox" value="4"> 목</label><label><input type="checkbox" value="5"> 금</label><label><input type="checkbox" value="6"> 토</label><label><input type="checkbox" value="0"> 일</label></div>
+    </fieldset>
+    <fieldset><legend>수영장 휴장 (미션에서 수영을 빼요)</legend>
+      <p class="muted" style="font-size:13px;margin:0 0 6px">쉬는 요일</p><div class="checks pool" id="poolDow"><label><input type="checkbox" value="1"> 월</label><label><input type="checkbox" value="2"> 화</label><label><input type="checkbox" value="3"> 수</label><label><input type="checkbox" value="4"> 목</label><label><input type="checkbox" value="5"> 금</label><label><input type="checkbox" value="6"> 토</label><label><input type="checkbox" value="0"> 일</label></div>
+      <p class="muted" style="font-size:13px;margin:10px 0 6px">쉬는 달</p><div class="checks pool" id="poolMon"><label><input type="checkbox" value="1"> 1월</label><label><input type="checkbox" value="2"> 2월</label><label><input type="checkbox" value="3"> 3월</label><label><input type="checkbox" value="4"> 4월</label><label><input type="checkbox" value="5"> 5월</label><label><input type="checkbox" value="6"> 6월</label><label><input type="checkbox" value="7"> 7월</label><label><input type="checkbox" value="8"> 8월</label><label><input type="checkbox" value="9"> 9월</label><label><input type="checkbox" value="10"> 10월</label><label><input type="checkbox" value="11"> 11월</label><label><input type="checkbox" value="12"> 12월</label></div>
+    </fieldset>
     <div class="actions"><button class="btn" type="submit" id="gSave">목표 저장</button><span class="status" id="goalStatus" role="status"></span></div>
   </form>
 </div></section>
@@ -597,7 +610,7 @@ select{appearance:auto}
 /* ===== Firebase 설정 (사우나 프로그램과 같은 프로젝트, 컬렉션 이름만 gull_ 로 분리) ===== */
 const FIREBASE_CONFIG={apiKey:"AIzaSyABtJnwGMAhEPEfsSCSf_cd6glzB_Fwan08",authDomain:"test-f82c9.firebaseapp.com",projectId:"test-f82c9",
   storageBucket:"test-f82c9.firebasestorage.app",messagingSenderId:"1064652444751",appId:"1:1064652444751:web:0788f6687896aedf82063a"};
-const COL={logs:"gull_logs",races:"gull_races",photos:"gull_photos",meta:"gull_meta"};
+const COL={logs:"gull_logs",races:"gull_races",photos:"gull_photos",meta:"gull_meta",checks:"gull_checks"};
 
 /* ===== 엑셀에서 옮긴 기록 ===== */
 const SUMMARY = {
@@ -617,7 +630,9 @@ const DEFAULT_GOALS = {
   annual:{run:1300,bike:3000,swim:130},
   yearEnd:{run:1050,bike:2700,swim:100},
   weekly:{runKm:25,runN:3,bikeKm:70,bikeN:2,swimKm:4.5,swimN:3,weightN:2},
-  race:{name:"고성 아이언맨 70.3",date:"2027-06-06",prev:316,swim:36,t:6,bike:148,run:90}
+  race:{name:"고성 아이언맨 70.3",date:"2027-06-06",prev:316,swim:36,t:6,bike:148,run:90},
+  pool:{closedDow:[1,2],closedMonths:[3]},  /* 수영장 휴장: 요일(0=일~6=토), 달(1~12) */
+  rest:{dow:[1]}  /* 정기 휴식 요일 */
 };
 const DISC = {run:{name:"달리기",unit:"km",color:"var(--run)",img:"img/run.jpg",pos:"center 30%"},bike:{name:"사이클",unit:"km",color:"var(--bike)",img:"img/bike.jpg",pos:"center 45%"},swim:{name:"수영",unit:"km",color:"var(--swim)",img:"img/swim.jpg",pos:"center 30%"}};
 const BASE_PHOTOS = [
@@ -632,7 +647,7 @@ const PAST_RACES = [
 ];
 
 let goals = JSON.parse(JSON.stringify(DEFAULT_GOALS));
-let logs=[], races=[], photos=[];
+let logs=[], races=[], photos=[], checks={};
 let curDisc="run", recentN=30, fdb=null, online=false;
 
 const $=s=>document.querySelector(s);
@@ -826,6 +841,7 @@ function fillGoalForm(){
   set("#aRun",g.annual.run);set("#aBike",g.annual.bike);set("#aSwim",g.annual.swim);
   set("#gRun",g.yearEnd.run);set("#gBike",g.yearEnd.bike);set("#gSwim",g.yearEnd.swim);
   set("#wRunKm",g.weekly.runKm);set("#wRunN",g.weekly.runN);set("#wBikeKm",g.weekly.bikeKm);set("#wBikeN",g.weekly.bikeN);set("#wSwimKm",g.weekly.swimKm);set("#wSwimN",g.weekly.swimN);set("#wWeightN",g.weekly.weightN);
+  document.querySelectorAll("#restDow input").forEach(x=>x.checked=((g.rest||{}).dow||[]).includes(+x.value));document.querySelectorAll("#poolDow input").forEach(x=>x.checked=(g.pool.closedDow||[]).includes(+x.value));document.querySelectorAll("#poolMon input").forEach(x=>x.checked=(g.pool.closedMonths||[]).includes(+x.value));
   set("#rName",g.race.name);set("#rDate",g.race.date);set("#rPrev",g.race.prev);set("#rSwim",g.race.swim);set("#rT",g.race.t);set("#rBike",g.race.bike);set("#rRun",g.race.run);
 }
 
@@ -864,10 +880,12 @@ function coach(){
     p:`4주 동안 ${nBike}회 ${fmt(bike4,0)}km (주 평균 ${fmt(bike4/4,0)}km). 주 목표 ${g.bikeKm}km 기준.${winter&&sev!=="good"?' 겨울엔 실내 로라로 이어가는 게 핵심이에요.':''}`,
     d:{bike4,nBike}});}
   // 수영 (양)
-  {const r=swim4/(g.swimKm*4||1),sev=lvl(r);
+  {const od=openDays(W4.from,W4.to), exp=(g.swimKm||0)*od/openPerWeek();
+   if(od<openPerWeek()){ out.push({k:"swimclosed",sev:"warn",fig:"휴장",figL:"수영장",t:od?"수영장이 막 다시 열렸어요":"수영장 휴장 기간이에요",p:od?"최근 4주 대부분 수영장이 쉬었어요. 첫 주는 1.5km × 2회부터 천천히 다시 쌓아요.":"최근 4주 동안 수영장이 쉬었어요. 밴드·어깨 근력으로 감각을 지키고, 재개 첫 주는 1.5km부터 다시 쌓아요.",d:{}}); }
+   else { const r=swim4/(exp||1),sev=lvl(r);
    out.push({k:"swim",sev,fig:`${fmt(swim4,1)}km`,figL:"최근 4주 수영",
     t:sev==="good"?"수영 주간 목표를 지키고 있어요":`최근 4주 수영이 목표의 ${Math.round(r*100)}%예요`,
-    p:`4주 동안 ${nSwim}회 ${fmt(swim4,1)}km. 주 목표 ${g.swimKm}km 기준.`,d:{swim4,nSwim}});}
+    p:`4주 동안 ${nSwim}회 ${fmt(swim4,1)}km. 수영장 운영 ${od}일 기준 목표 ${fmt(exp,1)}km (주 ${g.swimKm}km).`,d:{swim4,nSwim}});}}
   // 수영 (1회 거리)
   if(swim8.length>=2&&swimAvg<1900) out.push({k:"swimlen",sev:"warn",fig:`${Math.round(swimAvg).toLocaleString()}m`,figL:"1회 평균 (8주)",
     t:"수영 한 번에 가는 거리가 짧아요",p:`최근 8주 ${swim8.length}회, 1회 평균 ${Math.round(swimAvg).toLocaleString()}m. 레이스 1,900m를 쉬지 않고 가려면 1회 거리를 늘려야 해요.`,d:{swimAvg}});
@@ -897,7 +915,8 @@ function methodFor(it,ctx){
       return {c:"var(--run)",h:`다음 7일 달리기 ${t}km`,li:[`3회로 나누기: 조깅 ${a}km · 템포 ${b}km · LSD ${c}km`,`최근 주 평균 ${fmt(it.d.run4/4,1)}km에서 10%만 늘린 거리예요`,`템포는 4'40"~5'00"/km, LSD는 대화 가능한 속도`,`케이던스 170~180, 무릎이 불편하면 트레일·내리막은 빼기`],why:`주 목표 ${g.runKm}km까지 매주 10%씩 올려요.`};}
     case "bike":{const t=Math.min(g.bikeKm,Math.max(30,r5(it.d.bike4/4*1.15)));const min=Math.round(t/28*60);
       return {c:"var(--bike)",h:ctx.winter?`다음 7일 로라 ${t}km`:`다음 7일 사이클 ${t}km`,li:ctx.winter?[`싸이플러스 T2 로라 ${g.bikeN}회, 합계 약 ${min}분 (1회 ${Math.round(min/(g.bikeN||1))}분)`,`1회는 Z2로 편하게, 1회는 스윗스팟 ${min>=100?'20분 × 2':'10분 × 2'} 넣기`,`TT바 에어로 자세를 20분 이상 유지`,`주말 로라 뒤 바로 3km 런으로 근전환`]:[`${g.bikeN}회, 1회 ${Math.round(t/g.bikeN)}km 안팎`,`1회는 평속 유지 지구력, 1회는 언덕·인터벌`,`TT바 에어로 자세 유지 연습`,`장거리 후 바로 런 3~5km`],why:`최근 주 평균 ${fmt(it.d.bike4/4,0)}km → 주 목표 ${g.bikeKm}km까지 단계적으로.`};}
-    case "swim":return {c:"var(--swim)",h:`다음 7일 수영 ${g.swimN}회`,li:[`주 합계 ${g.swimKm}km (1회 약 ${Math.round(g.swimKm*1000/g.swimN/100)*100}m)`,`워밍업 300 · 메인 세트 · 쿨다운 200`,`주 1회 영법 드릴 (캐치업, 6킥 1스트로크)`],why:`최근 4주 ${it.d.nSwim}회 ${fmt(it.d.swim4,1)}km.`};
+    case "swimclosed":{const no=nextOpenDay(today());return {c:"var(--swim)",h:"수영장 쉬는 동안",li:["밴드(스트레치 코드) 당기기 15분 × 주 2회","어깨·광배 근력: 풀업 보조, 로우, 플랭크","바꿈터 T1 동작 리허설 (슈트 → 헬멧 → 신발)",`재개${no?` ${md(no)}`:''} 첫 주는 1.5km × 2회부터`],why:"휴장 기간은 진단 점수에서 빼고 있어요."};}
+    case "swim":{const days=[3,4,5,6,0].filter(x=>!((goals.pool||{}).closedDow||[]).includes(x)).map(x=>DOW_KO[x]).join("·");return {c:"var(--swim)",h:`다음 7일 수영 ${g.swimN}회`,li:[`수영장 여는 날(${days}) 중 ${g.swimN}회`,`주 합계 ${g.swimKm}km (1회 약 ${Math.round(g.swimKm*1000/g.swimN/100)*100}m)`,`워밍업 300 · 메인 세트 · 쿨다운 200`,`주 1회 영법 드릴 (캐치업, 6킥 1스트로크)`],why:`최근 4주 ${it.d.nSwim}회 ${fmt(it.d.swim4,1)}km.`};}
     case "swimlen":{const t=Math.min(2000,Math.ceil((it.d.swimAvg+200)/100)*100),reps=Math.max(6,Math.round((t-500)/100));
       return {c:"var(--swim)",h:`수영 1회 ${t.toLocaleString()}m로 늘리기`,li:[`워밍업 300 + 메인 100m × ${reps} (휴식 15초) + 쿨다운 200`,`같은 페이스로 끝까지 유지하는 게 목표`,`월 1회 1,900m 연속 수영 타임 테스트 → 메모에 시간 남기기`],why:`지금 1회 평균 ${Math.round(it.d.swimAvg).toLocaleString()}m에서 200m씩 늘려요.`};}
     case "pain":return {c:"var(--bad)",h:"통증 먼저 다스리기",li:["이번 주는 거리를 20~30% 줄이고 강도(템포·인터벌)는 빼기","런 전 동적 스트레칭 10분, 런 후 폼롤러","통증 부위에 부담 없는 종목(수영·로라)으로 대체","3일 넘게 이어지면 운동을 멈추고 진료받기"],why:`최근 4주 통증 기록 ${it.d.n}회.`};
@@ -945,17 +964,31 @@ function sumRange(D,a,b){
   return o;
 }
 /* 주간 미션: 직전 4주 평균에서 10% 올린 값(주간 목표까지). 목표를 이미 넘으면 5%씩 계속 올림(최대 목표의 1.5배) */
+/* 수영장 운영일 */
+const DOW_KO="일월화수목금토";
+function poolOpen(d){const p=goals.pool||{};return !(p.closedDow||[]).includes(d.getDay())&&!(p.closedMonths||[]).includes(d.getMonth()+1)}
+function openDays(a,b){let n=0;for(let d=new Date(a);d<=b;d=addDays(d,1)) if(poolOpen(d)) n++;return n}
+const openPerWeek=()=>Math.max(1,7-((goals.pool||{}).closedDow||[]).length);
+function nextOpenDay(from,limit=60){for(let i=0;i<limit;i++){const d=addDays(from,i);if(poolOpen(d))return d}return null}
 function weekMissions(D,mon){
   const prev=sumRange(D,addDays(mon,-28),addDays(mon,-1)), cur=sumRange(D,mon,addDays(mon,6)), g=goals.weekly;
+  const opw=openPerWeek(), openCur=openDays(mon,addDays(mon,6)), openPrev=openDays(addDays(mon,-28),addDays(mon,-1));
   const list=MS_KEYS.map(m=>{
+    if(m.k==="swim"){
+      if(!openCur) return {...m,skip:true,target:0,val:cur.swim,done:false,avg:0,goal:0};
+      const sc=openCur/opw, avg=prev.swim/Math.max(.5,openPrev/opw), goal=(g.swimKm||m.floor)*sc, fl=Math.max(.5,m.floor*sc);
+      let t=avg*sc<goal?Math.min(goal,Math.max(fl,avg*sc*1.1)):Math.min(goal*1.5,avg*sc*1.05);
+      t=Math.max(.5,roundTo(t,.5));
+      return {...m,target:t,val:cur.swim,done:cur.swim>=t-1e-9,avg,goal:roundTo(goal,.5),beyond:avg>=(g.swimKm||m.floor),openCur,partial:openCur<opw};
+    }
     const avg=prev[m.k]/4, goal=g[m.k+"Km"]||m.floor;
     let t=avg<goal?Math.min(goal,Math.max(m.floor,avg*1.1)):Math.min(goal*1.5,avg*1.05);
     t=Math.max(m.step,roundTo(t,m.step));
     return {...m,target:t,val:cur[m.k],done:cur[m.k]>=t-1e-9,avg,goal,beyond:avg>=goal};
   });
   const wn=g.weightN||2; list.push({k:"weight",n:"웨이트",u:"회",col:"var(--weight)",target:wn,val:cur.weight,done:cur.weight>=wn,avg:prev.weight/4,goal:wn});
-  const nDone=list.filter(x=>x.done).length;
-  return {mon,list,nDone,all:nDone===list.length,xp:nDone*10+(nDone===list.length?20:0)};
+  const act=list.filter(x=>!x.skip), nDone=act.filter(x=>x.done).length, total=act.length;
+  return {mon,list,nDone,total,ok:nDone>=total-1,all:nDone===total,xp:nDone*10+(nDone===total?20:0)};
 }
 function missionHistory(D){
   const out=[], cur=weekStart(today());
@@ -964,12 +997,12 @@ function missionHistory(D){
 }
 function streaks(D,hist){
   let wk=0; const curW=hist[hist.length-1];
-  if(curW&&curW.nDone>=3) wk++;
-  for(let i=hist.length-2;i>=0;i--){ if(hist[i].nDone>=3) wk++; else break; }
-  let day=0, d=today(); const act=x=>{const t=D[ymd(x)];return t&&(t.run||t.bike||t.swim||t.weight)};
+  if(curW&&curW.ok) wk++;
+  for(let i=hist.length-2;i>=0;i--){ if(hist[i].ok) wk++; else break; }
+  let day=0, d=today(); const act=x=>{const k=ymd(x),t=D[k];return (t&&(t.run||t.bike||t.swim||t.weight))||(checks[k]&&checks[k].done)};
   if(!act(d)) d=addDays(d,-1);
   while(act(d)){day++;d=addDays(d,-1)}
-  let best=0,run=0; for(const h of hist){ if(h.nDone>=3){run++;best=Math.max(best,run)} else run=0; }
+  let best=0,run=0; for(const h of hist){ if(h.ok){run++;best=Math.max(best,run)} else run=0; }
   return {wk,day,best};
 }
 function challenges(D){
@@ -981,7 +1014,7 @@ function challenges(D){
   const nBrick=Math.min(4,b4.brick+1);
   return [
     {k:"run",n:"장거리 런",col:"var(--run)",val:run,target:nRun,u:"km",txt:`한 번에 ${fmt(nRun,1)}km 달리기`},
-    {k:"swim",n:"연속 수영",col:"var(--swim)",val:swim,target:nSwim,u:"m",txt:`한 번에 ${nSwim.toLocaleString()}m 수영`},
+    {k:"swim",n:"연속 수영",col:"var(--swim)",val:swim,target:nSwim,u:"m",txt:((goals.pool||{}).closedMonths||[]).includes(today().getMonth()+1)?`휴장 중 · 재개 후 ${nSwim.toLocaleString()}m 도전`:`한 번에 ${nSwim.toLocaleString()}m 수영`},
     {k:"bike",n:"장거리 라이딩",col:"var(--bike)",val:bike,target:nBike,u:"km",txt:`한 번에 ${nBike}km 타기`},
     {k:"brick",n:"브릭",col:"var(--warn)",val:b4.brick,target:nBrick,u:"회",txt:`4주 안에 브릭 ${nBrick}회`,done:b4.brick>=4}
   ];
@@ -992,13 +1025,13 @@ function badgeList(D,hist){
   const allTime={run:0,bike:0,swim:0}; for(const d of dates){allTime.run=Math.max(allTime.run,D[d].maxRun);allTime.bike=Math.max(allTime.bike,D[d].maxBike);allTime.swim=Math.max(allTime.swim,D[d].maxSwim)}
   let brickN=0,brickD=null; for(const d of dates){ if(D[d].brick){brickN++; if(brickN===5&&!brickD) brickD=d;} }
   let run=0, s3=null,s5=null,s10=null, allc=null;
-  for(const h of hist){ if(h.nDone>=3){run++; const e=ymd(addDays(h.mon,6)); if(run===3&&!s3)s3=e; if(run===5&&!s5)s5=e; if(run===10&&!s10)s10=e;} else run=0; if(h.all&&!allc) allc=ymd(addDays(h.mon,6)); }
+  for(const h of hist){ if(h.ok){run++; const e=ymd(addDays(h.mon,6)); if(run===3&&!s3)s3=e; if(run===5&&!s5)s5=e; if(run===10&&!s10)s10=e;} else run=0; if(h.all&&!allc) allc=ymd(addDays(h.mon,6)); }
   let m100=null; outer: for(let y=2024;y<=YEAR();y++){const t=monthTotals(y);for(let i=0;i<12;i++) if(t.run[i]>=100){m100=`${y}-${pad(i+1)}`;break outer}}
   const yearHit=(k,v)=>{for(let y=2024;y<=YEAR();y++) if(sum(monthTotals(y)[k])>=v) return String(y); return null};
   const yrNow=monthTotals(YEAR());
   const daysY={}; for(const d of dates){const o=D[d]; if(o.run||o.bike||o.swim||o.weight){const y=d.slice(0,4);daysY[y]=(daysY[y]||0)+1}}
   const d100=Object.keys(daysY).sort().find(y=>daysY[y]>=100)||null;
-  const longest=Math.max(0,...hist.map((_,i)=>{let r=0,b=0;for(const h of hist){if(h.nDone>=3){r++;b=Math.max(b,r)}else r=0}return b}));
+  const longest=Math.max(0,...hist.map((_,i)=>{let r=0,b=0;for(const h of hist){if(h.ok){r++;b=Math.max(b,r)}else r=0}return b}));
   return [
     {ic:"🏊",n:"2km 연속 수영",d:first(o=>o.maxSwim>=2000),hint:`최고 ${Math.round(allTime.swim).toLocaleString()}m`},
     {ic:"🚴",n:"100km 라이딩",d:first(o=>o.maxBike>=100),hint:`최고 ${fmt(allTime.bike,0)}km`},
@@ -1016,38 +1049,92 @@ function badgeList(D,hist){
     {ic:"💯",n:"한 해 운동 100일",d:d100,hint:`올해 ${daysY[String(YEAR())]||0}일`}
   ];
 }
-function todayMission(D,wk){
+function exerciseMission(D,wk){
   const t=today(), daysLeft=7-((t.getDay()+6)%7), td=D[ymd(t)], didToday=td&&(td.run||td.bike||td.swim||td.weight);
   const pain3=sumRange(D,addDays(t,-2),t).pain;
-  if(pain3) return {tag:"회복 미션",h:"오늘은 회복이 미션이에요",b:"최근 3일 안에 통증 기록이 있어요. 폼롤러 10분 + 스트레칭 15분, 통증 부위는 쉬기. 괜찮으면 수영이나 가벼운 로라로 대체하세요."};
-  const open=wk.list.filter(x=>!x.done).map(x=>({...x,rem:x.target-x.val})).sort((a,b)=>(b.rem/b.target)-(a.rem/a.target));
-  if(!open.length) return {tag:"올클리어",h:"이번 주 미션을 모두 달성했어요!",b:"오늘은 가볍게 회복하거나, 아래 도전 미션 하나에 도전해 보세요."};
-  const m=open[0], pre=didToday?"오늘 운동 완료 ✓ · 다음 미션":"오늘의 미션";
+  const poolToday=poolOpen(t), weekEnd=addDays(wk.mon,6);
+  const swimOpenLeft=openDays(t,weekEnd);
+  let note="";
+  const sw=wk.list.find(x=>x.k==="swim"&&!x.skip&&!x.done);
+  if(sw&&!poolToday){const no=nextOpenDay(t);note=no&&no<=weekEnd?` 수영장은 ${DOW_KO[no.getDay()]}요일부터 열어요.`:"";}
+  const open=wk.list.filter(x=>!x.done&&!x.skip&&!(x.k==="swim"&&(!poolToday||!swimOpenLeft))).map(x=>({...x,rem:x.target-x.val})).sort((a,b)=>(b.rem/b.target)-(a.rem/a.target));
+  if(!open.length) return {tag:"오늘의 미션",h:"",b:note};
+  const m=open[0], pre="오늘의 미션";
   if(m.k==="weight") return {tag:pre,h:"웨이트 40분",b:`이번 주 웨이트 ${m.val}/${m.target}회. 하체·코어(스쿼트, 런지, 힙브릿지, 플랭크)로 채워요.`,col:m.col};
   const minA={run:5,bike:20,swim:1}[m.k], st={run:1,bike:5,swim:.5}[m.k];
-  const sessions=Math.max(1,Math.min(daysLeft,Math.ceil(m.rem/(minA*1.6))));
+  const dl=m.k==="swim"?Math.max(1,swimOpenLeft):daysLeft;
+  const sessions=Math.max(1,Math.min(dl,Math.ceil(m.rem/(minA*1.6))));
   const cap={run:15,bike:60,swim:2}[m.k];
   let amt=Math.min(m.rem,cap,Math.max(minA,m.rem/sessions)); amt=Math.max(st,Math.ceil(amt/st)*st);
-  const tough=m.rem>cap*daysLeft;
+  const tough=m.rem>cap*dl;
   const how={run:amt>=12?"LSD로 천천히 길게":"대화 가능한 페이스로",bike:winterNow()?"로라 Z2로 편하게":"평속 유지하며",swim:"100m 세트로 나눠서"}[m.k];
   const amtTxt=m.k==="swim"?`${Math.round(amt*1000).toLocaleString()}m`:`${fmt(amt,0)}km`;
-  return {tag:pre,h:`${m.n} ${amtTxt}`,b:`이번 주 ${m.n} ${fmt(m.val,1)}/${fmt(m.target,1)}${m.u}, 남은 ${fmt(m.rem,1)}${m.u}. ${how} ${tough?'하면 좋아요. 이번 주에 다 채우긴 어려워도, 오늘 한 만큼 다음 주 미션의 바탕이 돼요.':'하면 미션에 가까워져요.'} (이번 주 남은 ${daysLeft}일)`,col:m.col};
+  return {tag:pre,h:`${m.n} ${amtTxt}`,b:`이번 주 ${m.n} ${fmt(m.val,1)}/${fmt(m.target,1)}${m.u}, 남은 ${fmt(m.rem,1)}${m.u}. ${how} ${tough?'하면 좋아요. 이번 주에 다 채우긴 어려워도, 오늘 한 만큼 다음 주 미션의 바탕이 돼요.':'하면 미션에 가까워져요.'} (이번 주 남은 ${daysLeft}일${m.k==='swim'?`, 수영장 운영 ${swimOpenLeft}일`:''})${m.k!=='swim'?note:''}`,col:m.col};
+}
+
+/* ===== 오늘의 미션: 운동 + 휴식·영양·수면·관리 미션 ===== */
+const CARE={
+  rest:{h:"완전 휴식",li:["운동은 쉬고 산책 20분 정도만","수면 7시간 이상 (11시 전 잠자리)","내일 운동 준비물 미리 챙기기"]},
+  recover:{h:"회복 데이",li:["폼롤러 10분 + 스트레칭 15분","물 2L 나눠 마시기","땀 흘리는 운동 대신 가벼운 산책·수영 걷기"]},
+  pain:{h:"통증 회복",li:["통증 부위는 쉬기, 다른 부위 스트레칭 15분","얼음찜질 15분 (붓기·열감이 있을 때)","3일 넘게 이어지면 진료 받기"]},
+  fuelPost:{h:"운동 후 영양 보충",li:["운동 후 30분 안에 탄수화물+단백질 (바나나·우유, 밥+계란 등)","운동 1시간마다 물 500ml 이상 보충","저녁은 단백질 반찬 한 가지 더"]},
+  fuelHeavy:{h:"에너지 채우기",li:["세 끼 거르지 않기","끼니마다 단백질 한 주먹 (고기·생선·두부·계란)","밥·고구마 같은 탄수화물 평소보다 조금 더"]},
+  sleep:{h:"수면 미션",li:["오늘은 11시 전에 잠자리","자기 1시간 전 휴대폰 내려놓기","카페인은 오후 3시 이후 피하기"]},
+  mobility:{h:"모빌리티 20분",li:["고관절 열기 5분 (런지 스트레칭)","흉추 회전 5분 (에어로 자세 대비)","발목·종아리 5분, 폼롤러 5분"]},
+  gear:{h:"장비 점검",li:["자전거 체인 닦고 오일, 타이어 공기압 확인","러닝화 누적 거리 확인 (600~800km면 교체 고민)","수경·슈트 상태 점검"]},
+  race:{h:"대회 준비 점검",li:["접수·숙소·교통 확인","코스 고저도와 바꿈터 위치 보기","레이스 날 보급 계획 메모하기"]}
+};
+const LOAD=t=>t?t.run*6+t.bike*2.4+t.swim*25+t.weight*45:0;   /* 운동량(분) 대략 환산 */
+function todayMission(D,wk){
+  const t=today(), key=ymd(t), td=D[key], did=td&&(td.run||td.bike||td.swim||td.weight);
+  const ex=exerciseMission(D,wk);
+  const restDays=((goals.rest||{}).dow||[]);
+  const pain3=sumRange(D,addDays(t,-2),t).pain;
+  let streak=0; for(let d=did?t:addDays(t,-1);;d=addDays(d,-1)){const x=D[ymd(d)];if(x&&(x.run||x.bike||x.swim||x.weight))streak++;else break;if(streak>14)break}
+  let acute=0; for(let i=0;i<7;i++) acute+=LOAD(D[ymd(addDays(t,-i))]);
+  let chronic=0; for(let i=7;i<35;i++) chronic+=LOAD(D[ymd(addDays(t,-i))]); chronic/=4;
+  const heavy=acute>=240&&chronic>0&&acute/chronic>=1.3;
+  const y=D[ymd(addDays(t,-1))], bigY=y&&(y.maxRun>=16||y.maxBike>=80||LOAD(y)>=150);
+  const dRace=Math.ceil((parseYmd(goals.race.date)-t)/864e5);
+  const exLine=ex&&ex.h?`운동 미션은 내일로: ${ex.h}`:"";
+  const care=(id,tag,why,side)=>({care:id,tag,h:CARE[id].h,li:CARE[id].li,b:why,side});
+  if(pain3) return care("pain","회복 미션","최근 3일 안에 통증 기록이 있어요. 오늘은 회복이 훈련이에요.","괜찮으면 수영이나 가벼운 로라 30분으로 대체해도 좋아요.");
+  if(restDays.includes(t.getDay())) return did?care("fuelPost","정기 휴식일","휴식일이지만 운동을 했네요. 오늘은 회복과 영양에 집중해요.",""):care("rest","정기 휴식일","매주 쉬는 날이에요. 쉬어야 다음 미션을 해낼 수 있어요.",exLine);
+  if(streak>=6) return care(did?"fuelPost":"rest","휴식 미션",`${streak}일 연속 운동했어요. 하루 쉬면 다음 주가 더 강해져요.`,exLine);
+  if(heavy) return care(did?"fuelHeavy":"recover","회복 미션",`최근 7일 운동량이 평소의 ${Math.round(acute/chronic*100)}%예요. 몸이 따라오도록 오늘은 회복에 무게를 둬요.`,did?"":"움직이고 싶다면 아주 가볍게 30분 이내로.");
+  if(did) return care("fuelPost","오늘 운동 완료 ✓","잘했어요! 이제 회복과 영양 미션이에요.",ex&&ex.h?`다음 운동 미션: ${ex.h}`:"");
+  if(wk.all||!ex.h){
+    const pool=["mobility","sleep","gear"].concat(dRace>0&&dRace<=120?["race"]:[]);
+    const id=pool[Math.floor(t.getTime()/864e5)%pool.length];
+    return care(id,wk.all?"올클리어 · 관리 미션":"관리 미션",wk.all?"이번 주 운동 미션을 모두 끝냈어요. 오늘은 몸과 장비를 챙겨요.":"오늘 할 수 있는 운동 미션은 채웠어요.","");
+  }
+  if(bigY) return {...ex,side:"어제 운동이 길었어요. 오늘은 거리를 줄이거나 아주 편한 속도로, 식사는 탄수화물을 넉넉히."};
+  const side=["sleep","fuelHeavy","mobility"][t.getDate()%3];
+  return {...ex,side:{sleep:"함께하면 좋은 것: 오늘은 11시 전 잠자리",fuelHeavy:"함께하면 좋은 것: 운동 전후 물 충분히, 끼니에 단백질 한 가지",mobility:"함께하면 좋은 것: 운동 뒤 스트레칭 10분"}[side]};
 }
 const winterNow=()=>{const mo=today().getMonth();return mo>=10||mo<=1};
 function bar(p,col){return `<div class="bar"><i style="width:${Math.max(0,Math.min(100,p))}%;background:${col}"></i></div>`}
 function renderMissions(){
   const D=DT=dayTotals(), hist=missionHistory(D), wk=hist[hist.length-1]||weekMissions(D,weekStart(today()));
-  const st=streaks(D,hist), xp=sum(hist.map(h=>h.xp)), lv=Math.floor(xp/XP_PER_LEVEL), into=xp-lv*XP_PER_LEVEL;
+  const careN=Object.values(checks).filter(c=>c&&c.done).length;
+  const st=streaks(D,hist), xp=sum(hist.map(h=>h.xp))+careN*5, lv=Math.floor(xp/XP_PER_LEVEL), into=xp-lv*XP_PER_LEVEL;
   const tm=todayMission(D,wk);
-  $("#todayMission").innerHTML=`<span class="tm-tag">${esc(tm.tag)}</span><h3 class="tm-h">${esc(tm.h)}</h3><p>${esc(tm.b)}</p><button class="btn" type="button" data-open="log">기록하기</button>`;
+  const tk=ymd(today()), doneCare=tm.care&&checks[tk]&&checks[tk].done&&checks[tk].kind===tm.care;
+  $("#todayMission").innerHTML=`<span class="tm-tag">${esc(tm.tag)}</span><h3 class="tm-h">${esc(tm.h)}</h3>
+    ${tm.li?`<ul class="tm-li">${tm.li.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}<p>${esc(tm.b)}</p>
+    ${tm.side?`<p class="tm-side">${esc(tm.side)}</p>`:""}
+    ${tm.care?(doneCare?`<button class="btn done" type="button" data-care="${tm.care}" data-title="${esc(tm.h)}">완료 ✓ +5점 · 취소하려면 누르기</button>`:`<button class="btn" type="button" data-care="${tm.care}" data-title="${esc(tm.h)}">완료했어요 (+5점)</button>`):`<button class="btn" type="button" data-open="log">기록하기</button>`}`;
   $("#levelCard").innerHTML=`<div class="lv-top"><span class="lv-num num">Lv.${lv+1}</span><span class="lv-name">${LEVELS[Math.min(lv,LEVELS.length-1)]}</span></div>
     ${bar(into/XP_PER_LEVEL*100,"var(--accent)")}<p class="muted lv-xp">경험치 ${into}/${XP_PER_LEVEL} · 누적 ${xp}</p>
-    <div class="lv-stats"><div><b class="num">${st.wk}</b><span>주 연속 미션</span></div><div><b class="num">${st.day}</b><span>일 연속 운동</span></div><div><b class="num">${st.best}</b><span>최장 연속(주)</span></div></div>
-    <p class="muted" style="font-size:12px;margin-top:8px">미션 1개 10점 · 올클리어 보너스 20점 · 한 주 4개 중 3개 이상이면 연속 유지</p>`;
+    <div class="lv-stats"><div><b class="num">${st.wk}</b><span>주 연속 미션</span></div><div><b class="num">${st.day}</b><span>일 연속 미션</span></div><div><b class="num">${st.best}</b><span>최장 연속(주)</span></div></div>
+    <p class="muted" style="font-size:12px;margin-top:8px">운동 미션 1개 10점 · 올클리어 보너스 20점 · 휴식·영양 등 관리 미션 5점 · 한 주 미션 중 1개만 빼고 달성하면 연속 유지</p>`;
   const e=addDays(wk.mon,6);
-  $("#wkMsRange").textContent=`${md(wk.mon)}(월) ~ ${md(e)}(일) · ${wk.nDone}/${wk.list.length} 달성`;
-  $("#weekMissions").innerHTML=wk.list.map(x=>{const fv=x.k==="swim"||x.k==="weight"?1:1, p=x.val/x.target*100;
-    const why=x.k==="weight"?`주간 목표 ${x.goal}회`:x.beyond?`지난 4주 평균 ${fmt(x.avg,1)}${x.u} · 목표 넘어서 +5% 도전`:`지난 4주 평균 ${fmt(x.avg,1)}${x.u} → +10% (목표 ${x.goal}${x.u}까지)`;
+  $("#wkMsRange").textContent=`${md(wk.mon)}(월) ~ ${md(e)}(일) · ${wk.nDone}/${wk.total} 달성`;
+  $("#weekMissions").innerHTML=wk.list.map(x=>{
+    if(x.skip){const no=nextOpenDay(addDays(wk.mon,7));return `<div class="ms rest"><div class="ms-h"><span class="dot" style="background:${x.col}"></span><h3>수영 쉬는 주</h3><span class="chip done">휴장</span></div>
+      <p class="ms-goal">수영장 휴장 기간이에요</p><p class="muted ms-why">대신 밴드 당기기 15분 × 2회, 바꿈터(T1) 연습 1회로 감각 유지${no?` · 수영 재개 ${md(no)}(${DOW_KO[no.getDay()]})`:''}. 이 미션은 점수 계산에서 빠져요.</p></div>`}
+    const p=x.val/x.target*100;
+    const why=x.k==="weight"?`주간 목표 ${x.goal}회`:(x.k==="swim"&&x.partial)?`이번 주 수영장 운영 ${x.openCur}일 → 운영일만큼 목표를 줄였어요 (평균 ${fmt(x.avg,1)}km 기준)`:x.beyond?`지난 4주 평균 ${fmt(x.avg,1)}${x.u} · 목표 넘어서 +5% 도전`:`지난 4주 평균 ${fmt(x.avg,1)}${x.u} → +10% (목표 ${x.goal}${x.u}까지)`;
     return `<div class="ms ${x.done?'done':''}"><div class="ms-h"><span class="dot" style="background:${x.col}"></span><h3>${x.n} ${fmt(x.target,1)}${x.u}</h3>${x.done?'<span class="chip good">달성</span>':''}</div>
       ${bar(p,x.col)}<div class="ms-v"><b class="num">${fmt(x.val,1)}</b><span class="muted">/ ${fmt(x.target,1)}${x.u}</span></div><p class="muted ms-why">${why}</p></div>`}).join("");
   const ch=challenges(D);
@@ -1135,6 +1222,14 @@ document.addEventListener("click",e=>{
 document.addEventListener("keydown",e=>{ if((e.key==="Enter"||e.key===" ")&&e.target.matches("[role=button][tabindex]")){e.preventDefault();e.target.click()} });
 document.querySelectorAll(".tab[data-d]").forEach(b=>b.addEventListener("click",()=>{curDisc=b.dataset.d;document.querySelectorAll(".tab[data-d]").forEach(x=>x.setAttribute("aria-pressed",x===b?"true":"false"));renderChart()}));
 $("#moreBtn").addEventListener("click",()=>{recentN+=30;renderRecent()});
+document.addEventListener("click",async e=>{
+  const b=e.target.closest("[data-care]"); if(!b) return;
+  if(!fdb){toast("저장소에 연결되지 않았어요");return}
+  const k=ymd(today()), ref=fdb.collection(COL.checks).doc(k), was=checks[k]&&checks[k].done&&checks[k].kind===b.dataset.care;
+  b.disabled=true; justSaved=Date.now();
+  try{ if(was){await settle(ref.delete());toast("완료를 취소했어요")} else {await settle(ref.set({kind:b.dataset.care,title:b.dataset.title,done:true,at:new Date().toISOString()}));toast("🎉 오늘의 미션 완료! +5점")} }
+  catch(err){toast("저장하지 못했어요");b.disabled=false}
+});
 $("#repPrev").addEventListener("click",()=>{repM--;if(repM<0){repM=11;repY--}renderReport()});
 $("#repNext").addEventListener("click",()=>{repM++;if(repM>11){repM=0;repY++}renderReport()});
 
@@ -1178,7 +1273,9 @@ $("#goalForm").addEventListener("submit",async e=>{
   const g={annual:{run:n("#aRun",D.annual.run),bike:n("#aBike",D.annual.bike),swim:n("#aSwim",D.annual.swim)},
     yearEnd:{run:n("#gRun",D.yearEnd.run),bike:n("#gBike",D.yearEnd.bike),swim:n("#gSwim",D.yearEnd.swim)},
     weekly:{runKm:n("#wRunKm",25),runN:Math.round(n("#wRunN",3)),bikeKm:n("#wBikeKm",70),bikeN:Math.round(n("#wBikeN",2)),swimKm:n("#wSwimKm",4.5),swimN:Math.round(n("#wSwimN",3)),weightN:Math.round(n("#wWeightN",2))},
-    race:{name:$("#rName").value.trim()||D.race.name,date:$("#rDate").value||D.race.date,prev:n("#rPrev",0),swim:n("#rSwim",36),t:n("#rT",6),bike:n("#rBike",148),run:n("#rRun",90)}};
+    race:{name:$("#rName").value.trim()||D.race.name,date:$("#rDate").value||D.race.date,prev:n("#rPrev",0),swim:n("#rSwim",36),t:n("#rT",6),bike:n("#rBike",148),run:n("#rRun",90)},
+    pool:{closedDow:[...document.querySelectorAll("#poolDow input:checked")].map(x=>+x.value),closedMonths:[...document.querySelectorAll("#poolMon input:checked")].map(x=>+x.value)},
+    rest:{dow:[...document.querySelectorAll("#restDow input:checked")].map(x=>+x.value)}};
   $("#gSave").disabled=true;
   try{const x=await settle(fdb.collection(COL.meta).doc("goals").set(g));$("#goalStatus").textContent=x==="queued"?"기기에 저장했어요. 연결되면 자동으로 올라가요.":"목표를 저장했어요."}
   catch(err){$("#goalStatus").textContent="저장하지 못했습니다."} finally{$("#gSave").disabled=false}
@@ -1268,9 +1365,10 @@ async function init(){
   const mark=snap=>{ if(!snap.metadata.fromCache){online=true;setConn("ok","실시간 연결")} else if(!navigator.onLine) setConn("off","오프라인 · 기기에 저장"); };
   fdb.collection(COL.logs).onSnapshot({includeMetadataChanges:false},snap=>{logs=snap.docs.map(d=>({id:d.id,...d.data()}));mark(snap);renderLogsDependent();logsLoaded=true},onErr);
   fdb.collection(COL.races).onSnapshot(snap=>{races=snap.docs.map(d=>({id:d.id,...d.data()}));renderRaceList()},onErr);
+  fdb.collection(COL.checks).onSnapshot(snap=>{checks={};snap.docs.forEach(d=>checks[d.id]=d.data());renderMissions()},onErr);
   fdb.collection(COL.photos).onSnapshot(snap=>{photos=snap.docs.map(d=>({id:d.id,...d.data()}));renderGallery()},onErr);
   fdb.collection(COL.meta).doc("goals").onSnapshot(snap=>{
-    if(snap.exists){const g=snap.data(),D=DEFAULT_GOALS;goals={annual:{...D.annual,...(g.annual||{})},yearEnd:{...D.yearEnd,...(g.yearEnd||{})},weekly:{...D.weekly,...(g.weekly||{})},race:{...D.race,...(g.race||{})}};
+    if(snap.exists){const g=snap.data(),D=DEFAULT_GOALS;goals={annual:{...D.annual,...(g.annual||{})},yearEnd:{...D.yearEnd,...(g.yearEnd||{})},weekly:{...D.weekly,...(g.weekly||{})},race:{...D.race,...(g.race||{})},pool:{...D.pool,...(g.pool||{})},rest:{...D.rest,...(g.rest||{})}};
       fillGoalForm();renderStrip();renderLogsDependent();renderRace();}
   },onErr);
   setTimeout(()=>{if(!online)setConn(navigator.onLine?"wait":"off",navigator.onLine?"연결이 느려요 · 저장은 됩니다":"오프라인 · 기기에 저장")},10000);
@@ -1278,7 +1376,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261129-132604";
+const APP_VERSION="20261129-133756";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
