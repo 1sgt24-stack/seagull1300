@@ -1540,7 +1540,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261202-155328";
+const APP_VERSION="20261202-174904";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1628,7 +1628,8 @@ function listen(){
   rec.onresult=e=>{let s="";for(const r of e.results){s+=r[0].transcript;if(r.isFinal)final=s}HE.textContent=s;};
   rec.onerror=e=>{listening=false;P.classList.remove("listening");
     ST.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"마이크 권한이 꺼져 있어요":e.error==="no-speech"?"말소리를 듣지 못했어요":"다시 시도해 주세요";
-    if(e.error==="not-allowed"||e.error==="service-not-allowed")SAY.textContent="브라우저 주소창 왼쪽 자물쇠 → 권한 → 마이크를 허용해 주세요.";
+    if(window.__vAuto&&(e.error==="not-allowed"||e.error==="service-not-allowed")){window.__vAuto=false;ST.textContent="아래 버튼을 한 번 눌러 주세요";SAY.textContent="";}
+    else if(e.error==="not-allowed"||e.error==="service-not-allowed")SAY.textContent="브라우저 주소창 왼쪽 자물쇠 → 권한 → 마이크를 허용해 주세요.";
     if(!expectYes)showMicBtn();};
   rec.onend=()=>{listening=false;P.classList.remove("listening");
     const t=(final||HE.textContent||"").trim();
@@ -1826,6 +1827,23 @@ function handle(t){
   speak("잘 못 알아들었어요. 예를 들어 ‘오늘 달리기 10킬로 기록해 줘’ 또는 ‘오늘 미션 뭐야’라고 말해 보세요.",()=>{showMicBtn()});
 }
 window.__voice={parseWorkout,parseDate,handle,norm};
+/* 홈 화면 아이콘 길게 누르기 바로가기 (?voice=1 · ?add=1 · ?go=mission) */
+(function(){
+  let q;try{q=new URLSearchParams(location.search)}catch(e){return}
+  const v=q.get("voice"),add=q.get("add"),go=q.get("go");
+  if(!v&&!add&&!go)return;
+  try{history.replaceState(null,"",location.pathname+(go?"#"+go:location.hash))}catch(e){}  // 새로고침해도 다시 실행되지 않게
+  const start=()=>{
+    if(v){open();expectYes=false;pendingSave=null;
+      if(!SR){listen();return}
+      ST.textContent="듣고 있어요… 말씀하세요";
+      window.__vAuto=true;try{listen()}catch(e){}setTimeout(()=>window.__vAuto=false,3000);
+      setTimeout(()=>{if(!listening&&!HE.textContent&&!SAY.textContent){ST.textContent="아래 버튼을 한 번 눌러 주세요";showMicBtn()}},1500);}
+    else if(add){openSheet("log")}
+    else if(go){const el=document.getElementById(go);if(el)el.scrollIntoView({block:"start"})}
+  };
+  if(document.readyState==="complete")setTimeout(start,400);else addEventListener("load",()=>setTimeout(start,400));
+})();
 try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
 })();
 </script>
