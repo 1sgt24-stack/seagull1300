@@ -1540,7 +1540,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261202-145653";
+const APP_VERSION="20261202-155328";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1565,5 +1565,270 @@ window.addEventListener("focus",checkUpdate);
 setInterval(checkUpdate,30*60*1000);
 setTimeout(checkUpdate,3000);
 </script>
+<!-- ===== 음성 비서 ===== -->
+<style>
+.mic-fab{position:fixed;right:16px;bottom:24px;z-index:30;width:56px;height:56px;border-radius:50%;border:0;background:var(--sea);color:#fff;display:grid;place-items:center;box-shadow:0 6px 18px rgba(20,80,106,.35);cursor:pointer}
+.mic-fab svg{width:26px;height:26px}
+@media (max-width:760px){.mic-fab{bottom:calc(84px + env(safe-area-inset-bottom,0px));right:14px;width:52px;height:52px}}
+.vpanel{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom,0px));z-index:45;width:min(520px,calc(100% - 32px));background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:18px;padding:16px 16px 14px;box-shadow:0 16px 40px rgba(0,0,0,.22)}
+@media (min-width:761px){.vpanel{bottom:96px}}
+.vp-top{display:flex;align-items:center;gap:10px;margin-bottom:8px}
+.vp-dot{width:12px;height:12px;border-radius:50%;background:var(--muted);flex:none}
+.vpanel.listening .vp-dot{background:#E5484D;animation:vpPulse 1s ease-in-out infinite}
+@keyframes vpPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.5);opacity:.5}}
+@media (prefers-reduced-motion:reduce){.vpanel.listening .vp-dot{animation:none}}
+.vp-state{font-size:13px;color:var(--muted);flex:1}
+.vp-x{border:0;background:none;color:var(--muted);font-size:22px;line-height:1;cursor:pointer;padding:2px 6px}
+.vp-heard{font-size:15px;color:var(--muted);min-height:1.4em;margin:0 0 6px}
+.vp-heard:not(:empty)::before{content:"“"}.vp-heard:not(:empty)::after{content:"”"}
+.vp-say{font-size:17px;line-height:1.5;margin:0;white-space:pre-line}
+.vp-acts{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+.vp-acts .btn{padding:9px 14px;font-size:14px}
+.vp-acts .ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.vp-help{margin:10px 0 0;padding:0;list-style:none;font-size:13.5px;color:var(--muted);display:grid;gap:4px}
+.vp-help li::before{content:"🎤 "}
+</style>
+<button type="button" class="mic-fab" id="micFab" aria-label="음성 비서"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button>
+<div class="vpanel" id="vPanel" hidden role="dialog" aria-label="음성 비서">
+  <div class="vp-top"><span class="vp-dot"></span><span class="vp-state" id="vState">듣고 있어요…</span><button type="button" class="vp-x" id="vClose" aria-label="닫기">×</button></div>
+  <p class="vp-heard" id="vHeard"></p>
+  <p class="vp-say" id="vSay" aria-live="polite"></p>
+  <div class="vp-acts" id="vActs"></div>
+</div>
+<script>
+(function(){
+const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+const P=$("#vPanel"),ST=$("#vState"),HE=$("#vHeard"),SAY=$("#vSay"),ACT=$("#vActs");
+let rec=null,listening=false,pendingSave=null,lastVoiceId=null,expectYes=false;
+const HELP=["오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘"];
+
+/* ---------- 말하기 ---------- */
+function speak(t,then){
+  SAY.textContent=t;
+  try{
+    if(!window.speechSynthesis){then&&then();return}
+    speechSynthesis.cancel();
+    const u=new SpeechSynthesisUtterance(t.replace(/km/g,"킬로").replace(/(\d)m\b/g,"$1미터").replace(/\n/g," "));
+    u.lang="ko-KR";u.rate=1.05;
+    const v=speechSynthesis.getVoices().find(v=>/ko/i.test(v.lang));if(v)u.voice=v;
+    let done=false;const fin=()=>{if(done)return;done=true;then&&then()};
+    u.onend=fin;u.onerror=fin;setTimeout(fin,Math.min(15000,1500+t.length*120));
+    speechSynthesis.speak(u);
+  }catch(e){then&&then()}
+}
+
+/* ---------- 듣기 ---------- */
+function listen(){
+  if(!SR){open();ST.textContent="이 브라우저는 음성 인식을 지원하지 않아요";SAY.textContent="크롬(안드로이드) 또는 사파리(아이폰)에서 열어 주세요. 카카오톡·네이버 앱 안에서 열면 마이크가 안 될 수 있어요.";return}
+  try{window.speechSynthesis&&speechSynthesis.cancel()}catch(e){}
+  if(rec){try{rec.abort()}catch(e){}}
+  rec=new SR();rec.lang="ko-KR";rec.interimResults=true;rec.maxAlternatives=1;rec.continuous=false;
+  let final="";
+  rec.onstart=()=>{listening=true;P.classList.add("listening");ST.textContent=expectYes?"‘응’ 또는 ‘아니’라고 말해 주세요":"듣고 있어요… 말씀하세요";};
+  rec.onresult=e=>{let s="";for(const r of e.results){s+=r[0].transcript;if(r.isFinal)final=s}HE.textContent=s;};
+  rec.onerror=e=>{listening=false;P.classList.remove("listening");
+    ST.textContent=e.error==="not-allowed"||e.error==="service-not-allowed"?"마이크 권한이 꺼져 있어요":e.error==="no-speech"?"말소리를 듣지 못했어요":"다시 시도해 주세요";
+    if(e.error==="not-allowed"||e.error==="service-not-allowed")SAY.textContent="브라우저 주소창 왼쪽 자물쇠 → 권한 → 마이크를 허용해 주세요.";
+    if(!expectYes)showMicBtn();};
+  rec.onend=()=>{listening=false;P.classList.remove("listening");
+    const t=(final||HE.textContent||"").trim();
+    if(t){ST.textContent="알아들었어요";handle(t)}else if(expectYes){ST.textContent="버튼을 눌러 저장하거나 취소해 주세요"}else{if(!/권한/.test(ST.textContent))ST.textContent="말소리를 듣지 못했어요";showMicBtn()}};
+  HE.textContent="";if(!expectYes){SAY.textContent="";ACT.innerHTML=""}
+  try{rec.start()}catch(e){}
+}
+function open(){P.hidden=false}
+function close(){P.hidden=true;expectYes=false;pendingSave=null;try{rec&&rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
+function btn(label,fn,ghost){const b=document.createElement("button");b.type="button";b.className="btn"+(ghost?" ghost":"");b.textContent=label;b.onclick=fn;ACT.appendChild(b);}
+function showMicBtn(){ACT.innerHTML="";btn("🎤 다시 말하기",()=>{expectYes=false;pendingSave=null;listen()});btn("도움말",help,true)}
+function help(){ACT.innerHTML="";HE.textContent="";SAY.textContent="이렇게 말해 보세요.";const ul=document.createElement("ul");ul.className="vp-help";HELP.forEach(h=>{const li=document.createElement("li");li.textContent=h;ul.appendChild(li)});ACT.appendChild(ul);btn("🎤 말하기",listen)}
+
+$("#micFab").addEventListener("click",()=>{open();expectYes=false;pendingSave=null;listen()});
+$("#vClose").addEventListener("click",close);
+document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!P.hidden)close()});
+
+/* ---------- 숫자 읽기 (한글 숫자 포함) ---------- */
+const DIG={영:0,공:0,일:1,이:2,삼:3,사:4,오:5,육:6,륙:6,칠:7,팔:8,구:9};
+const NAT={한:1,하나:1,두:2,둘:2,세:3,셋:3,네:4,넷:4,다섯:5,여섯:6,일곱:7,여덟:8,아홉:9,열:10,스무:20,스물:20};
+function sino(s){ // 천오백 → 1500, 십이 → 12
+  let total=0,cur=0,num=0,any=false;
+  for(const ch of s){
+    if(ch in DIG){num=DIG[ch];any=true}
+    else if(ch==="십"){cur+=(num||1)*10;num=0;any=true}
+    else if(ch==="백"){cur+=(num||1)*100;num=0;any=true}
+    else if(ch==="천"){cur+=(num||1)*1000;num=0;any=true}
+    else if(ch==="만"){total+=((cur+num)||1)*10000;cur=0;num=0;any=true}
+    else return null;
+  }
+  return any?total+cur+num:null;
+}
+function norm(t){
+  let s=" "+t.replace(/,(?=\d{3})/g,"")+" ";
+  s=s.replace(/(\d+(?:\.\d+)?)\s*점\s*(\d+)/g,"$1.$2");
+  // 한글 숫자 + 점 + 한글 숫자 (예: 일점오 킬로)
+  s=s.replace(/([영공일이삼사오육칠팔구십백천만]+)점([영공일이삼사오육칠팔구]+)(?=\s*(킬로|키로|km|미터|m|k\b))/g,(m,a,b)=>{const x=sino(a);if(x==null)return m;return x+"."+[...b].map(c=>DIG[c]).join("")});
+  s=s.replace(/([영공일이삼사오육칠팔구십백천만]+)(?=\s*(킬로|키로|km|미터|m\b|분|시간|번|회|일\b|월))/g,(m,a)=>{const x=sino(a);return x==null?m:String(x)});
+  s=s.replace(/(스무|스물|열|한|하나|두|둘|세|셋|네|넷|다섯|여섯|일곱|여덟|아홉)(?:\s*(한|두|세|네|다섯|여섯|일곱|여덟|아홉))?(?=\s*(킬로|키로|km|시간|번|회))/g,(m,a,b)=>String(NAT[a]+(b?NAT[b]:0)));
+  s=s.replace(/(\d+(?:\.\d+)?)\s*(킬로|키로)\s*반/g,(m,a)=>String(+a+.5)+"km").replace(/(\d+)\s*시간\s*반/g,(m,a)=>a+"시간 30분");
+  return s.replace(/\s+/g," ");
+}
+
+/* ---------- 날짜 ---------- */
+function parseDate(s){
+  const t=today();let d=null,said="오늘";
+  if(/그저께|그제/.test(s)){d=addDays(t,-2);said="그저께"}
+  else if(/어제/.test(s)){d=addDays(t,-1);said="어제"}
+  else{let m=s.match(/(\d+)\s*일\s*전/);if(m){d=addDays(t,-+m[1]);said=m[1]+"일 전"}
+    else if((m=s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/))){d=new Date(t.getFullYear(),+m[1]-1,+m[2]);if(d>t)d.setFullYear(d.getFullYear()-1);said=`${+m[1]}월 ${+m[2]}일`}
+    else if((m=s.match(/(?:지난\s*)?([월화수목금토일])요일/))){const w="일월화수목금토".indexOf(m[1]);let back=(t.getDay()-w+7)%7;if(back===0&&/지난/.test(s))back=7;d=addDays(t,-back);said=back?`${m[1]}요일`:"오늘"}
+    else if((m=s.match(/(?:^|\s)(\d{1,2})\s*일(?!\s*전)(?=\s|에|날|$)/))&&!/\d\s*일\s*(?:남|동안)/.test(s)){d=new Date(t.getFullYear(),t.getMonth(),+m[1]);if(d>t)d.setMonth(d.getMonth()-1);said=`${d.getMonth()+1}월 ${+m[1]}일`}}
+  return {date:ymd(d||t),said};
+}
+
+/* ---------- 운동 기록 읽기 ---------- */
+const SPORT=[
+  {k:"run",re:/달리기|달렸|뛰었|뛰고|뛴|러닝|런닝|조깅|트레드밀|런(?![치닝])|마라톤/g},
+  {k:"bike",re:/자전거|사이클|싸이클|바이크|라이딩|평로라|로라|탔/g},
+  {k:"swim",re:/수영|스윔|헤엄/g}];
+function parseWorkout(raw){
+  const s=norm(raw);
+  // 운동 시간
+  let time=0,m;
+  const tm=s.match(/(\d+(?:\.\d+)?)\s*시간(?:\s*(\d+)\s*분)?/);if(tm)time=Math.round(+tm[1]*60+(+tm[2]||0));
+  else if((m=s.match(/(\d+)\s*분/)))time=+m[1];
+  // 운동 키워드 위치
+  const kws=[];for(const sp of SPORT){sp.re.lastIndex=0;let x;while((x=sp.re.exec(s)))kws.push({k:sp.k,i:x.index,e:x.index+x[0].length})}
+  kws.sort((a,b)=>a.i-b.i);
+  // 거리 (단위 있는 것 우선, 없으면 운동 이름 바로 뒤 숫자)
+  const qs=[];const qre=/(\d+(?:\.\d+)?)\s*(킬로미터|킬로|키로|km|k(?![a-z])|미터|m(?![a-z]))?/gi;let q;
+  while((q=qre.exec(s))){
+    const after=s.slice(q.index+q[0].length,q.index+q[0].length+3);
+    if(!q[2]&&/^\s*(분|시간|일|월|번|회|세트|개|주|년|요일|살|%)/.test(after))continue;
+    if(q[2]===undefined&&/(시간|분)\s*$/.test(s.slice(0,q.index)))continue;
+    const v=+q[1];if(!v)continue;
+    qs.push({v,u:q[2]?(/미터|^m$/i.test(q[2])?"m":"km"):"",i:q.index,e:q.index+q[0].length,bare:!q[2]});
+  }
+  // 문장 나누기 경계
+  const cuts=[];const cre=/[,!?]|\.(?!\d)|그리고|하고|했고|이고|고\s|랑\s|이랑|에다/g;let c;while((c=cre.exec(s)))cuts.push(c.index);
+  const clause=i=>cuts.filter(x=>x<i).length;
+  const out={run:0,bike:0,swim:0};let lastK=null;
+  for(const x of qs){
+    const cl=clause(x.i);
+    const same=kws.filter(k=>clause(k.i)===cl);
+    let k=null;
+    const prev=same.filter(k=>k.e<=x.i).pop(), next=same.find(k=>k.i>=x.e);
+    if(prev&&next) k=(x.i-prev.e)<=(next.i-x.e)+2?prev:next; else k=prev||next;
+    if(!k){ if(x.bare) continue; k=kws.filter(k=>k.e<=x.i).pop()||(x.u==="m"&&x.v>=100?{k:"swim"}:null); }
+    if(!k) continue;
+    if(x.bare&&!(k===prev&&x.i-prev.e<=3)&&!(k===next&&next.i-x.e<=3)) continue;
+    let v=x.v,key=k.k;
+    if(key==="swim"){ v=x.u==="km"?v*1000:x.u==="m"?v:(v<20?v*1000:v); v=Math.round(v); }
+    else { if(x.u==="m") v=v/1000; v=Math.round(v*100)/100; }
+    out[key]+=v; lastK=key;
+  }
+  const weight=/웨이트|근력|헬스|스쿼트|데드|벤치|근육 운동/.test(s);
+  const brick=/브릭|근전환/.test(s)||(out.run>0&&out.bike>0);
+  const pain=/통증|아파|아프|아픔|부상|쑤시|결려|저려|땡겨|당겨/.test(s);
+  const memo=(raw.match(/메모\s*(?:는|:)?\s*(.+)$/)||[])[1]||"";
+  return {...out,weight,brick,pain,time,memo:memo.trim()};
+}
+function describe(w){
+  const a=[];if(w.run)a.push(`달리기 ${fmt(w.run,w.run%1?2:0)}km`);if(w.bike)a.push(`사이클 ${fmt(w.bike,w.bike%1?1:0)}km`);if(w.swim)a.push(`수영 ${w.swim.toLocaleString()}m`);if(w.weight)a.push("웨이트");
+  let s=a.join(", ");if(w.time)s+=` (${w.time>=60?Math.floor(w.time/60)+"시간 ":""}${w.time%60?w.time%60+"분":""})`.replace(" )",")");if(w.pain)s+=" · 통증 있음";return s;
+}
+
+/* ---------- 질문에 답하기 ---------- */
+const josa=(w,a,b)=>{const c=w.charCodeAt(w.length-1);return w+((c>=0xAC00&&c<=0xD7A3&&(c-0xAC00)%28)?a:b)};
+function ansMission(){
+  renderMissions();
+  const el=$("#todayMission");if(!el)return "아직 미션을 불러오지 못했어요.";
+  const tag=(el.querySelector(".tm-tag")||{}).textContent||"",h=(el.querySelector(".tm-h")||{}).textContent||"",p=(el.querySelector("p")||{}).textContent||"",li=[...el.querySelectorAll(".tm-li li")].map(x=>x.textContent);
+  return `${josa(tag,"은","는")} ${josa(h,"이에요","예요")}.\n${li.length?li.join(", ")+".\n":""}${p}`;
+}
+function ansWeek(){
+  const s=weekStart(today()),e=addDays(s,6),a=ymd(s),b=ymd(e),w=goals.weekly;
+  const wk=allEntries().filter(x=>x.date>=a&&x.date<=b);
+  const run=sum(wk.map(x=>x.run)),bike=sum(wk.map(x=>x.bike)),swim=sum(wk.map(x=>x.swim))/1000,wt=wk.filter(x=>x.weight).length;
+  const lines=[`이번 주 달리기 ${fmt(run,1)}km (목표 ${w.runKm}km)`,`사이클 ${fmt(bike,1)}km (목표 ${w.bikeKm}km)`,`수영 ${fmt(swim,1)}km (목표 ${w.swimKm}km)`,`웨이트 ${wt}회 (목표 ${w.weightN}회)`];
+  const gaps=[];if(run<w.runKm)gaps.push(`달리기 ${fmt(w.runKm-run,1)}km`);if(bike<w.bikeKm)gaps.push(`사이클 ${fmt(w.bikeKm-bike,1)}km`);if(swim<w.swimKm)gaps.push(`수영 ${fmt(w.swimKm-swim,1)}km`);if(wt<w.weightN)gaps.push(`웨이트 ${w.weightN-wt}회`);
+  const left=Math.round((e-today())/864e5)+1;
+  return lines.join(", ")+"예요.\n"+(gaps.length?`남은 ${left}일 동안 ${gaps.join(", ")} 남았어요.`:"이번 주 목표를 모두 채웠어요. 멋져요!");
+}
+function ansYear(only){
+  const Y=YEAR(),mt=monthTotals(Y),t=today(),left=Math.max(0,Math.floor((new Date(Y,11,31)-t)/864e5)+1);
+  const ks=only?[only]:["run","bike","swim"];
+  return ks.map(k=>{const tot=sum(mt[k]),R=realGoal(k,tot,left),per=left?Math.max(0,R.v-tot)/(left/7):0;
+    return `${josa(DISC[k].name,"은","는")} 올해 ${fmt(tot,1)}km, 현실 목표 ${R.v.toLocaleString()}km까지 주당 ${fmt(per,1)}km${R.auto?`, 최근 페이스는 주 ${fmt(R.pace,1)}km`:""}`}).join("\n")+"예요.";
+}
+function ansRace(){
+  const r=goals.race;if(!r||!r.date)return "메인 대회가 아직 설정되지 않았어요.";
+  const d=Math.round((new Date(r.date+"T00:00:00")-today())/864e5);
+  const tgt=(+r.swim||0)+(+r.t||0)+(+r.bike||0)+(+r.run||0);
+  return d>=0?`${r.name}까지 ${d}일 남았어요. 약 ${Math.floor(d/7)}주예요.${tgt?` 목표 기록은 ${Math.floor(tgt/60)}시간 ${tgt%60}분이에요.`:""}`:`${josa(r.name,"은","는")} ${-d}일 전에 끝났어요. 목표 설정에서 다음 대회를 정해 주세요.`;
+}
+function ansLevel(){renderMissions();const c=$("#levelCard");if(!c)return "레벨 정보를 불러오지 못했어요.";
+  const lv=(c.querySelector(".lv-num")||{}).textContent,nm=(c.querySelector(".lv-name")||{}).textContent,st=[...c.querySelectorAll(".lv-stats b")].map(b=>b.textContent);
+  return `지금 ${lv} ${josa(nm,"이에요","예요")}. 주 연속 미션 ${st[0]||0}주, 일 연속 ${st[1]||0}일이에요.`}
+function ansRecent(){const l=allEntries().filter(e=>e.run||e.bike||e.swim||e.weight).sort((a,b)=>a.date<b.date?1:-1)[0];if(!l)return "아직 기록이 없어요.";return `마지막 기록은 ${l.date.slice(5).replace("-","월 ")}일 ${describe({...l,time:+l.time||0,pain:!!l.pain})}이에요.`}
+
+/* ---------- 저장 ---------- */
+async function doSave(){
+  const w=pendingSave;pendingSave=null;expectYes=false;ACT.innerHTML="";
+  if(!w)return;
+  if(!fdb){speak("저장소에 연결되지 않았어요. 인터넷 연결을 확인해 주세요.",showMicBtn);return}
+  const id=uid(),now=new Date().toISOString();
+  const doc={date:w.date,run:w.run,bike:w.bike,swim:w.swim,time:w.time||0,weight:w.weight,brick:w.brick,pain:w.pain,memo:(w.memo||"")+(w.memo?" ":"")+"(음성)",createdAt:now,updatedAt:now};
+  justSaved=Date.now();
+  try{const r=await settle(fdb.collection(COL.logs).doc(id).set(doc));lastVoiceId=id;
+    ST.textContent=r==="queued"?"기기에 저장 · 연결되면 올라가요":"저장했어요";
+    setTimeout(()=>{speak(`저장했어요! ${describe(w)}. 오늘도 수고했어요.`,()=>{showMicBtn();btn("방금 기록 취소",undo,true)});},250);
+  }catch(e){speak("저장하지 못했어요. 잠시 후 다시 해 주세요.",showMicBtn)}
+}
+async function undo(){
+  if(!lastVoiceId){speak("취소할 음성 기록이 없어요.",showMicBtn);return}
+  try{await settle(fdb.collection(COL.logs).doc(lastVoiceId).delete());lastVoiceId=null;speak("방금 음성으로 저장한 기록을 지웠어요.",showMicBtn)}catch(e){speak("지우지 못했어요.",showMicBtn)}
+}
+function editInForm(){
+  const w=pendingSave;close();openSheet("log");
+  $("#fDate").value=w.date;$("#fRun").value=w.run||"";$("#fBike").value=w.bike||"";$("#fSwim").value=w.swim||"";$("#fTime").value=w.time||"";
+  $("#fWeight").checked=w.weight;$("#fBrick").checked=w.brick;$("#fPain").checked=w.pain;$("#fMemo").value=w.memo||"";
+}
+
+/* ---------- 명령 처리 ---------- */
+function handle(t){
+  const s=t.replace(/\s+/g," ");
+  if(expectYes&&pendingSave){
+    if(/^(응|어|네|예|그래|좋아|저장|맞아|오케이|ok|okay|yes|ㅇㅇ|웅)/i.test(s.trim())||/저장해|맞아|그래/.test(s)){doSave();return}
+    if(/아니|취소|틀렸|다시|노|no/i.test(s)){pendingSave=null;expectYes=false;speak("취소했어요. 다시 말씀해 주세요.",showMicBtn);return}
+  }
+  expectYes=false;
+  if(/도움말|뭘 할 수|무슨 말|어떻게 써|사용법/.test(s)){help();speak("이렇게 말해 보세요.");return}
+  if(/(방금|마지막).*(취소|지워|삭제)|기록.*(취소|지워)/.test(s)){undo();return}
+  const w=parseWorkout(s);
+  const has=w.run||w.bike||w.swim||w.weight;
+  const asking=/\?|뭐야|뭐지|뭐해|뭘|알려|어때|어떻게|얼마|몇|남았|됐어\s*$|했나|있어\?/.test(s)&&!/기록해|저장해|추가해|넣어/.test(s);
+  if(has&&!asking){
+    const d=parseDate(s);
+    pendingSave={...w,date:d.date};expectYes=true;
+    ACT.innerHTML="";btn("✓ 저장",doSave);btn("고쳐서 저장",editInForm,true);btn("취소",()=>{pendingSave=null;expectYes=false;ST.textContent="취소했어요";SAY.textContent="";showMicBtn()},true);
+    speak(`${d.said} 기록으로 ${describe(w)}, 저장할까요?`,()=>{if(expectYes&&!P.hidden&&SR)listen()});
+    return;
+  }
+  let a=null;
+  if(/미션|오늘.*(뭐|뭘|무슨).*(해|운동)|뭐 하지|뭐하지/.test(s))a=ansMission();
+  else if(/이번\s*주|주간|금주/.test(s))a=ansWeek();
+  else if(/현실\s*목표|연말|올해|연간|누적|페이스/.test(s))a=ansYear(/달리기|러닝|런/.test(s)?"run":/자전거|사이클|싸이클/.test(s)?"bike":/수영/.test(s)?"swim":null);
+  else if(/대회|디데이|D-?day|며칠\s*남|아이언맨/i.test(s))a=ansRace();
+  else if(/레벨|경험치|연속|스트릭/.test(s))a=ansLevel();
+  else if(/마지막|최근|어제.*(했|뭐)/.test(s))a=ansRecent();
+  else if(/목표/.test(s))a=ansYear(null);
+  if(a){ACT.innerHTML="";speak(a,showMicBtn);return}
+  if(has){speak("기록할 내용이면 ‘기록해 줘’라고 붙여서 말해 주세요.",showMicBtn);return}
+  speak("잘 못 알아들었어요. 예를 들어 ‘오늘 달리기 10킬로 기록해 줘’ 또는 ‘오늘 미션 뭐야’라고 말해 보세요.",()=>{showMicBtn()});
+}
+window.__voice={parseWorkout,parseDate,handle,norm};
+try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
+})();
+</script>
+
 </body>
 </html>
