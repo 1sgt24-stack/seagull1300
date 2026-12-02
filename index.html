@@ -528,7 +528,9 @@ select{appearance:auto}
       <label for="aBike">사이클<input type="number" id="aBike" min="0" step="10" inputmode="decimal"></label>
       <label for="aSwim">수영<input type="number" id="aSwim" min="0" step="1" inputmode="decimal"></label>
     </div></fieldset>
-    <fieldset><legend>현실 목표 (연말까지, km)</legend><div class="fields f3">
+    <fieldset><legend>현실 목표 (연말까지, km)</legend>
+      <label class="chk" style="display:flex;gap:8px;align-items:center;margin-bottom:8px"><input type="checkbox" id="gAuto"> 최근 기록으로 자동 조정 <span class="muted" style="font-size:13px">(최근 4~8주 페이스로 연말 예상치를 매일 다시 계산)</span></label>
+      <div class="fields f3">
       <label for="gRun">달리기<input type="number" id="gRun" min="0" step="10" inputmode="decimal"></label>
       <label for="gBike">사이클<input type="number" id="gBike" min="0" step="10" inputmode="decimal"></label>
       <label for="gSwim">수영<input type="number" id="gSwim" min="0" step="1" inputmode="decimal"></label>
@@ -655,6 +657,7 @@ const SEED_LOGS = [{"id":"ex0cokvm146233pbiifw","date":"2026-11-07","run":9.5,"b
 const DEFAULT_GOALS = {
   annual:{run:1300,bike:3000,swim:130},
   yearEnd:{run:1050,bike:2700,swim:100},
+  autoReal:true,  /* 현실 목표를 최근 페이스로 자동 조정 */
   weekly:{runKm:25,runN:3,bikeKm:70,bikeN:2,swimKm:4.5,swimN:3,weightN:2},
   race:{name:"고성 아이언맨 70.3",date:"2027-06-06",prev:316,swim:36,t:6,bike:148,run:90},
   pool:{closedDow:[1,2],closedMonths:[3]},  /* 수영장 휴장: 요일(0=일~6=토), 달(1~12) */
@@ -706,6 +709,22 @@ function renderStrip(){
   $("#goalStrip").innerHTML=`<span>RUN ${a.run.toLocaleString()}km</span><span>CYCLE ${a.bike.toLocaleString()}km</span><span>SWIM ${a.swim.toLocaleString()}km</span>`;
 }
 
+/* 현실 목표 자동 조정: 올해 누적 + (최근 4주·8주 페이스 섞은 주간 평균 × 5% 도전) × 남은 주 */
+function realPace(k){
+  const t=today(), d28=ymd(addDays(t,-27)), d56=ymd(addDays(t,-55)), td=ymd(t);
+  let a=0,b=0; for(const e of allEntries()){ if(!e.date||e.date>td||e.date<d56) continue; const v=k==="swim"?(+e.swim||0)/1000:(+e[k]||0); b+=v; if(e.date>=d28) a+=v; }
+  return 0.6*(a/4)+0.4*(b/8);   // 주당 km
+}
+function realGoal(k,total,daysLeft){
+  const goal=goals.annual[k]||0, manual=goals.yearEnd[k]||goal;
+  if(goals.autoReal===false) return {v:manual,auto:false};
+  const pace=realPace(k), step=k==="swim"?1:10;
+  let v=total+pace*1.05*daysLeft/7;
+  v=Math.ceil(v/step)*step;
+  if(goal) v=Math.min(v,goal);              // 연 목표보다 높게 잡지는 않음
+  v=Math.max(v,Math.ceil(total/step)*step); // 이미 달린 거리보다 낮아지지 않음
+  return {v,auto:true,pace};
+}
 function renderSeason(){
   const Y=YEAR(), mt=monthTotals(Y), t=today();
   $("#seasonEyebrow").textContent=`${Y} Season`;
@@ -713,8 +732,9 @@ function renderSeason(){
   const dayOfYear=Math.floor((t-yStart)/864e5)+1, daysInYear=Math.round((yEnd-yStart)/864e5)+1;
   const daysLeft=Math.max(0,Math.floor((yEnd-t)/864e5)+1);
   $("#discGrid").innerHTML=["run","bike","swim"].map(k=>{
-    const D=DISC[k], total=sum(mt[k]), goal=goals.annual[k]||1, real=goals.yearEnd[k]||goal;
+    const D=DISC[k], total=sum(mt[k]), goal=goals.annual[k]||1;
     const pct=total/goal*100, should=goal*dayOfYear/daysInYear, behind=should-total;
+    const RG=realGoal(k,total,daysLeft), real=RG.v;
     const perDay=daysLeft?Math.max(0,goal-total)/daysLeft:0;
     const perWeekReal=daysLeft?Math.max(0,real-total)/(daysLeft/7):0;
     const sp=should/goal*100;
@@ -729,7 +749,8 @@ function renderSeason(){
           <dt>남은 거리</dt><dd>${fmt(Math.max(0,goal-total),1)}km</dd>
           <dt>오늘 기준 차이</dt><dd style="color:${behind>0?'var(--bad)':'var(--good)'}">${behind>0?'-':'+'}${fmt(Math.abs(behind),0)}km</dd>
           <dt>연 목표: 남은 ${daysLeft}일 하루</dt><dd>${fmt(perDay,1)}km</dd>
-          <dt>현실 목표 ${real.toLocaleString()}km: 주당</dt><dd>${fmt(perWeekReal,1)}km</dd>
+          <dt>현실 목표 ${real.toLocaleString()}km${RG.auto?' <span class="muted" style="font-size:12px">(자동)</span>':''}: 주당</dt><dd>${fmt(perWeekReal,1)}km</dd>${RG.auto?`
+          <dt>최근 페이스</dt><dd>주 ${fmt(RG.pace,1)}km</dd>`:''}
         </dl>
       </div></article>`;
   }).join("");
@@ -899,10 +920,18 @@ async function exifDate(file){
   return null;
 }
 
+function syncAutoReal(){
+  const on=$("#gAuto").checked;
+  ["#gRun","#gBike","#gSwim"].forEach(id=>{const el=$(id);el.disabled=on;el.title=on?"자동 조정 중이에요. 끄면 직접 입력할 수 있어요.":""});
+  if(on){const Y=YEAR(),mt=monthTotals(Y),t=today(),left=Math.max(0,Math.floor((new Date(Y,11,31)-t)/864e5)+1),save=goals.autoReal;goals.autoReal=true;
+    [["run","#gRun"],["bike","#gBike"],["swim","#gSwim"]].forEach(([k,id])=>$(id).value=realGoal(k,sum(mt[k]),left).v);goals.autoReal=save;}
+}
+document.addEventListener("change",e=>{if(e.target&&e.target.id==="gAuto")syncAutoReal()});
 function fillGoalForm(){
   const g=goals, set=(id,v)=>$(id).value=v;
   set("#aRun",g.annual.run);set("#aBike",g.annual.bike);set("#aSwim",g.annual.swim);
   set("#gRun",g.yearEnd.run);set("#gBike",g.yearEnd.bike);set("#gSwim",g.yearEnd.swim);
+  $("#gAuto").checked=g.autoReal!==false; syncAutoReal();
   set("#wRunKm",g.weekly.runKm);set("#wRunN",g.weekly.runN);set("#wBikeKm",g.weekly.bikeKm);set("#wBikeN",g.weekly.bikeN);set("#wSwimKm",g.weekly.swimKm);set("#wSwimN",g.weekly.swimN);set("#wWeightN",g.weekly.weightN);
   document.querySelectorAll("#restDow input").forEach(x=>x.checked=((g.rest||{}).dow||[]).includes(+x.value));document.querySelectorAll("#poolDow input").forEach(x=>x.checked=(g.pool.closedDow||[]).includes(+x.value));document.querySelectorAll("#poolMon input").forEach(x=>x.checked=(g.pool.closedMonths||[]).includes(+x.value));
   set("#rName",g.race.name);set("#rDate",g.race.date);set("#rPrev",g.race.prev);set("#rSwim",g.race.swim);set("#rT",g.race.t);set("#rBike",g.race.bike);set("#rRun",g.race.run);
@@ -1304,7 +1333,7 @@ function renderReport(){
   const up=diffs.filter(x=>x.d>0.05).sort((a,b)=>b.d-a.d)[0], dn=diffs.filter(x=>x.d<-0.05).sort((a,b)=>a.d-b.d)[0];
   $("#repSum").textContent=(up?`지난달보다 ${up.ga} ${fmt(up.d,1)}km 늘었어요.`:"")+(dn?` ${up?dn.nn:"지난달보다 "+dn.ga} ${fmt(-dn.d,1)}km 줄었어요${isNow?' (아직 진행 중)':''}.`:"")+(!up&&!dn?"지난달과 비슷해요.":"")+(daily?"":" 일별 기록이 없는 달이라 거리만 보여요.");
 }
-function renderLogsDependent(){renderSeason();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport()}
+function renderLogsDependent(){renderSeason();if($("#gAuto"))syncAutoReal();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport()}
 function renderAll(){renderStrip();renderLogsDependent();renderRace();renderRaceList();renderGallery()}
 
 /* ===== 시트 (입력 창) ===== */
@@ -1403,7 +1432,8 @@ $("#goalForm").addEventListener("submit",async e=>{
   e.preventDefault(); if(!needDb("#goalStatus")) return;
   const n=(s,d)=>{const v=parseFloat($(s).value);return isFinite(v)&&v>=0?v:d}, D=DEFAULT_GOALS;
   const g={annual:{run:n("#aRun",D.annual.run),bike:n("#aBike",D.annual.bike),swim:n("#aSwim",D.annual.swim)},
-    yearEnd:{run:n("#gRun",D.yearEnd.run),bike:n("#gBike",D.yearEnd.bike),swim:n("#gSwim",D.yearEnd.swim)},
+    yearEnd:$("#gAuto").checked?{...goals.yearEnd}:{run:n("#gRun",D.yearEnd.run),bike:n("#gBike",D.yearEnd.bike),swim:n("#gSwim",D.yearEnd.swim)},
+    autoReal:$("#gAuto").checked,
     weekly:{runKm:n("#wRunKm",25),runN:Math.round(n("#wRunN",3)),bikeKm:n("#wBikeKm",70),bikeN:Math.round(n("#wBikeN",2)),swimKm:n("#wSwimKm",4.5),swimN:Math.round(n("#wSwimN",3)),weightN:Math.round(n("#wWeightN",2))},
     race:{name:$("#rName").value.trim()||D.race.name,date:$("#rDate").value||D.race.date,prev:n("#rPrev",0),swim:n("#rSwim",36),t:n("#rT",6),bike:n("#rBike",148),run:n("#rRun",90)},
     pool:{closedDow:[...document.querySelectorAll("#poolDow input:checked")].map(x=>+x.value),closedMonths:[...document.querySelectorAll("#poolMon input:checked")].map(x=>+x.value)},
@@ -1502,7 +1532,7 @@ async function init(){
   fdb.collection(COL.checks).onSnapshot(snap=>{checks={};snap.docs.forEach(d=>checks[d.id]=d.data());renderMissions()},onErr);
   fdb.collection(COL.photos).onSnapshot(snap=>{photos=snap.docs.map(d=>({id:d.id,...d.data()}));renderGallery()},onErr);
   fdb.collection(COL.meta).doc("goals").onSnapshot(snap=>{
-    if(snap.exists){const g=snap.data(),D=DEFAULT_GOALS;goals={annual:{...D.annual,...(g.annual||{})},yearEnd:{...D.yearEnd,...(g.yearEnd||{})},weekly:{...D.weekly,...(g.weekly||{})},race:{...D.race,...(g.race||{})},pool:{...D.pool,...(g.pool||{})},rest:{...D.rest,...(g.rest||{})}};
+    if(snap.exists){const g=snap.data(),D=DEFAULT_GOALS;goals={annual:{...D.annual,...(g.annual||{})},yearEnd:{...D.yearEnd,...(g.yearEnd||{})},autoReal:g.autoReal!==false,weekly:{...D.weekly,...(g.weekly||{})},race:{...D.race,...(g.race||{})},pool:{...D.pool,...(g.pool||{})},rest:{...D.rest,...(g.rest||{})}};
       fillGoalForm();renderStrip();renderLogsDependent();renderRace();}
   },onErr);
   setTimeout(()=>{if(!online)setConn(navigator.onLine?"wait":"off",navigator.onLine?"연결이 느려요 · 저장은 됩니다":"오프라인 · 기기에 저장")},10000);
@@ -1510,7 +1540,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261202-145230";
+const APP_VERSION="20261202-145653";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
