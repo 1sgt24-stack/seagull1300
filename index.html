@@ -1540,7 +1540,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261202-174904";
+const APP_VERSION="20261202-175747";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1600,17 +1600,44 @@ setTimeout(checkUpdate,3000);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const P=$("#vPanel"),ST=$("#vState"),HE=$("#vHeard"),SAY=$("#vSay"),ACT=$("#vActs");
 let rec=null,listening=false,pendingSave=null,lastVoiceId=null,expectYes=false;
-const HELP=["오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘"];
+const HELP=["오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘","목소리 바꿔 줘"];
 
 /* ---------- 말하기 ---------- */
+/* 목소리 설정 (이 기기에만 저장) */
+const VKEY="gull-voice";
+let VS={name:"",rate:1.05,pitch:1,mute:false};
+try{VS={...VS,...JSON.parse(localStorage.getItem(VKEY)||"{}")}}catch(e){}
+const saveVS=()=>{try{localStorage.setItem(VKEY,JSON.stringify(VS))}catch(e){}};
+const koVoices=()=>{try{return speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang))}catch(e){return []}};
+function pickVoice(){const L=koVoices();return L.find(v=>v.name===VS.name)||L.find(v=>v.localService)||L[0]||null}
+function voiceLabel(v,i){let n=v.name.replace(/Microsoft|Google|Samsung|Android|Online|\(Natural\)|Korean|Korea|한국의|한국어|\(대한민국\)|-|ko-KR|ko_KR/gi," ").replace(/female|woman/gi,"여성").replace(/male|man/gi,"남성").replace(/\s+/g," ").trim();
+  return `목소리 ${i+1}${n?` · ${n}`:""}${v.localService?"":" (인터넷 필요)"}`}
+function settings(){
+  try{speechSynthesis.cancel()}catch(e){}
+  ACT.innerHTML="";HE.textContent="";ST.textContent="목소리 설정";
+  const L=koVoices();
+  SAY.textContent=L.length?`이 휴대폰에 한국어 목소리가 ${L.length}개 있어요.`:"이 휴대폰에서 고를 수 있는 한국어 목소리가 없어요. 휴대폰 설정 → 텍스트 음성 변환(TTS)에서 한국어 음성 데이터를 내려받으면 생겨요.";
+  const box=document.createElement("div");box.style.cssText="display:grid;gap:10px;width:100%";
+  const cur=pickVoice();
+  box.innerHTML=`${L.length?`<label style="display:grid;gap:4px;font-size:13px;color:var(--muted)">목소리<select id="vsVoice">${L.map((v,i)=>`<option value="${esc(v.name)}"${cur&&cur.name===v.name?" selected":""}>${esc(voiceLabel(v,i))}</option>`).join("")}</select></label>`:""}
+    <label style="display:grid;gap:4px;font-size:13px;color:var(--muted)">말하는 속도 <span id="vsRateV"></span><input type="range" id="vsRate" min="0.6" max="1.6" step="0.05" value="${VS.rate}"></label>
+    <label style="display:grid;gap:4px;font-size:13px;color:var(--muted)">목소리 높낮이 <span id="vsPitchV"></span><input type="range" id="vsPitch" min="0.5" max="1.8" step="0.05" value="${VS.pitch}"></label>
+    <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" id="vsMute"${VS.mute?" checked":""}> 소리 없이 글자로만 대답하기</label>`;
+  ACT.appendChild(box);
+  const rv=()=>{$("#vsRateV").textContent=`(${(+$("#vsRate").value).toFixed(2)}배)`;$("#vsPitchV").textContent=+$("#vsPitch").value<0.9?"(낮게)":+$("#vsPitch").value>1.1?"(높게)":"(보통)"};rv();
+  const upd=()=>{if($("#vsVoice"))VS.name=$("#vsVoice").value;VS.rate=+$("#vsRate").value;VS.pitch=+$("#vsPitch").value;VS.mute=$("#vsMute").checked;saveVS();rv()};
+  box.addEventListener("input",upd);box.addEventListener("change",()=>{upd();if(!VS.mute)speak("안녕하세요, 갈매기 1300 음성 비서예요. 오늘도 힘내요!")});
+  btn("▶ 들어 보기",()=>{upd();const m=VS.mute;VS.mute=false;speak("안녕하세요, 갈매기 1300 음성 비서예요. 오늘도 힘내요!");VS.mute=m});
+  btn("완료",()=>{upd();ST.textContent="저장했어요";SAY.textContent=VS.mute?"이제 글자로만 대답해요.":"이 목소리로 대답할게요.";showMicBtn()},true);
+}
 function speak(t,then){
   SAY.textContent=t;
   try{
-    if(!window.speechSynthesis){then&&then();return}
+    if(!window.speechSynthesis||VS.mute){then&&then();return}
     speechSynthesis.cancel();
     const u=new SpeechSynthesisUtterance(t.replace(/km/g,"킬로").replace(/(\d)m\b/g,"$1미터").replace(/\n/g," "));
-    u.lang="ko-KR";u.rate=1.05;
-    const v=speechSynthesis.getVoices().find(v=>/ko/i.test(v.lang));if(v)u.voice=v;
+    u.lang="ko-KR";u.rate=VS.rate;u.pitch=VS.pitch;
+    const v=pickVoice();if(v)u.voice=v;
     let done=false;const fin=()=>{if(done)return;done=true;then&&then()};
     u.onend=fin;u.onerror=fin;setTimeout(fin,Math.min(15000,1500+t.length*120));
     speechSynthesis.speak(u);
@@ -1640,7 +1667,7 @@ function listen(){
 function open(){P.hidden=false}
 function close(){P.hidden=true;expectYes=false;pendingSave=null;try{rec&&rec.abort()}catch(e){}try{speechSynthesis.cancel()}catch(e){}}
 function btn(label,fn,ghost){const b=document.createElement("button");b.type="button";b.className="btn"+(ghost?" ghost":"");b.textContent=label;b.onclick=fn;ACT.appendChild(b);}
-function showMicBtn(){ACT.innerHTML="";btn("🎤 다시 말하기",()=>{expectYes=false;pendingSave=null;listen()});btn("도움말",help,true)}
+function showMicBtn(){ACT.innerHTML="";btn("🎤 다시 말하기",()=>{expectYes=false;pendingSave=null;listen()});btn("도움말",help,true);btn("🔊 목소리",settings,true)}
 function help(){ACT.innerHTML="";HE.textContent="";SAY.textContent="이렇게 말해 보세요.";const ul=document.createElement("ul");ul.className="vp-help";HELP.forEach(h=>{const li=document.createElement("li");li.textContent=h;ul.appendChild(li)});ACT.appendChild(ul);btn("🎤 말하기",listen)}
 
 $("#micFab").addEventListener("click",()=>{open();expectYes=false;pendingSave=null;listen()});
@@ -1803,6 +1830,7 @@ function handle(t){
   }
   expectYes=false;
   if(/도움말|뭘 할 수|무슨 말|어떻게 써|사용법/.test(s)){help();speak("이렇게 말해 보세요.");return}
+  if(/목소리|음성\s*(바꿔|변경|설정)|말\s*(빠르|느리)/.test(s)){settings();return}
   if(/(방금|마지막).*(취소|지워|삭제)|기록.*(취소|지워)/.test(s)){undo();return}
   const w=parseWorkout(s);
   const has=w.run||w.bike||w.swim||w.weight;
@@ -1844,7 +1872,7 @@ window.__voice={parseWorkout,parseDate,handle,norm};
   };
   if(document.readyState==="complete")setTimeout(start,400);else addEventListener("load",()=>setTimeout(start,400));
 })();
-try{window.speechSynthesis&&speechSynthesis.getVoices()}catch(e){}
+try{if(window.speechSynthesis){speechSynthesis.getVoices();speechSynthesis.addEventListener&&speechSynthesis.addEventListener("voiceschanged",()=>{})}}catch(e){}
 })();
 </script>
 
