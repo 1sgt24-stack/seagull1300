@@ -1540,7 +1540,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261202-175747";
+const APP_VERSION="20261203-093932";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1600,7 +1600,7 @@ setTimeout(checkUpdate,3000);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const P=$("#vPanel"),ST=$("#vState"),HE=$("#vHeard"),SAY=$("#vSay"),ACT=$("#vActs");
 let rec=null,listening=false,pendingSave=null,lastVoiceId=null,expectYes=false;
-const HELP=["오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘","목소리 바꿔 줘"];
+const HELP=["이번 달 달리기 얼마나 했어?","지난달이랑 비교해 줘","작년 이맘때랑 비교하면?","올해 가장 길게 달린 거리는?","이번 달 수영 몇 번 했어?","가장 가능성 높은 배지는?","지금 부족한 부분이 뭐야?","마지막으로 수영한 게 언제야?","최근 운동량 괜찮아?","무슨 요일에 운동 많이 해?","오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘","목소리 바꿔 줘"];
 
 /* ---------- 말하기 ---------- */
 /* 목소리 설정 (이 기기에만 저장) */
@@ -1822,6 +1822,222 @@ function editInForm(){
 }
 
 /* ---------- 명령 처리 ---------- */
+/* ---------- 데이터 질문 엔진: 종목 + 기간 + 무엇(합계·횟수·최고·평균·비교)을 따로 알아들음 ---------- */
+const SPK={run:{n:"달리기",re:/달리기|달린|달렸|뛴|뛰었|뛰어|러닝|런닝|조깅|런(?![치닝])|마라톤|트레드밀/},bike:{n:"사이클",re:/자전거|사이클|싸이클|바이크|라이딩|로라|탄\s*거리|탔/},swim:{n:"수영",re:/수영|스윔|헤엄/},weight:{n:"웨이트",re:/웨이트|근력|헬스/},brick:{n:"브릭",re:/브릭|근전환/}};
+const sportsIn=s=>Object.keys(SPK).filter(k=>SPK[k].re.test(s));
+const KM=(k,v)=>k==="swim"?(v<10?`${Math.round(v*1000).toLocaleString()}m`:`${fmt(v,1)}km`):`${fmt(v,v%1?1:0)}km`;
+const MDK=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+const ymdD=k=>{const [y,m,d]=k.split("-").map(Number);return new Date(y,m-1,d)};
+function firstDaily(D){const k=Object.keys(D).sort()[0];return k?ymdD(k):today()}
+
+function periodOf(s){
+  const t=today(),Y=t.getFullYear(),M=t.getMonth();let m;
+  const P=(a,b,label,kind)=>({a,b:b>t?t:b,end:b,label,kind});
+  const yWord=/재작년/.test(s)?Y-2:/작년|지난\s*해|지난해|전년/.test(s)?Y-1:null;
+  if((m=s.match(/(\d{1,2})\s*월\s*(\d{1,2})\s*일/))){let d=new Date(yWord||Y,+m[1]-1,+m[2]);if(d>t)d.setFullYear(d.getFullYear()-1);return P(d,d,MDK(d),"day")}
+  if(/오늘/.test(s))return P(t,t,"오늘","day");
+  if(/그저께|그제/.test(s)){const d=addDays(t,-2);return P(d,d,"그저께","day")}
+  if(/어제/.test(s)){const d=addDays(t,-1);return P(d,d,"어제","day")}
+  if((m=s.match(/(?:최근|지난)\s*(\d+)\s*(일|주|개월|달)/))){const n=+m[1],u=m[2];const a=u==="일"?addDays(t,-n+1):u==="주"?addDays(t,-7*n+1):new Date(Y,M-n,t.getDate()+1);return P(a,t,`최근 ${n}${u==="달"?"개월":u==="주"?"주":u}`,"recent")}
+  if(/지난\s*주|저번\s*주|전\s*주|지난주/.test(s)){const a=addDays(weekStart(t),-7);return P(a,addDays(a,6),"지난주","week")}
+  if(/이번\s*주|금주|요번\s*주|이\s*주/.test(s)){const a=weekStart(t);return P(a,addDays(a,6),"이번 주","week")}
+  if(/지난\s*달|저번\s*달|전\s*달|지난달/.test(s)){const a=new Date(Y,M-1,1);return P(a,new Date(Y,M,0),`지난달(${a.getMonth()+1}월)`,"month")}
+  if(/이번\s*달|이달|금월|요번\s*달/.test(s))return P(new Date(Y,M,1),new Date(Y,M+1,0),`이번 달(${M+1}월)`,"month");
+  if((m=s.match(/(20\d\d)\s*년\s*(\d{1,2})\s*월/))||(m=s.match(/(?:^|\D)(\d{1,2})\s*월(?!\s*\d+\s*일)/))){
+    let yy=m.length>2?+m[1]:(yWord||Y),mm=m.length>2?+m[2]:+m[1];if(mm<1||mm>12)return null;
+    if(m.length<=2&&!yWord&&new Date(yy,mm-1,1)>t)yy--;
+    const a=new Date(yy,mm-1,1);return P(a,new Date(yy,mm,0),`${yy!==Y?yy+"년 ":""}${mm}월`,"month")}
+  if((m=s.match(/(20\d\d)\s*년/)))return P(new Date(+m[1],0,1),new Date(+m[1],11,31),`${m[1]}년`,"year");
+  if(yWord&&!/이맘때|같은\s*기간|이때|대비/.test(s))return P(new Date(yWord,0,1),new Date(yWord,11,31),`${yWord}년`,"year");
+  if(/올해|금년|올\s*시즌|이번\s*해|연간/.test(s))return P(new Date(Y,0,1),new Date(Y,11,31),`올해`,"year");
+  if(/최근|요즘|요새|근래/.test(s)){const a=addDays(t,-27);return P(a,t,"최근 4주","recent")}
+  return null;
+}
+function shiftPeriod(p,byYear){
+  const t=today();
+  if(byYear){const a=new Date(p.a),b=new Date(p.b);a.setFullYear(a.getFullYear()-1);b.setFullYear(b.getFullYear()-1);return {a,b,label:`작년 같은 기간`}}
+  if(p.kind==="week")return {a:addDays(p.a,-7),b:addDays(p.b,-7),label:p.b<p.end?"지난주 같은 요일까지":"그 전주"};
+  if(p.kind==="month"){const a=new Date(p.a.getFullYear(),p.a.getMonth()-1,1),last=new Date(p.a.getFullYear(),p.a.getMonth(),0);const b=p.b<p.end?new Date(a.getFullYear(),a.getMonth(),Math.min(p.b.getDate(),last.getDate())):last;return {a,b,label:p.b<p.end?`${a.getMonth()+1}월 같은 날짜까지`:`${a.getMonth()+1}월`}}
+  if(p.kind==="year"){const a=new Date(p.a.getFullYear()-1,0,1),b=new Date(p.b);b.setFullYear(b.getFullYear()-1);return {a,b,label:p.b<p.end?`${a.getFullYear()}년 같은 날짜까지`:`${a.getFullYear()}년`}}
+  const len=Math.round((p.b-p.a)/864e5)+1;return {a:addDays(p.a,-len),b:addDays(p.a,-1),label:`그 전 ${len}일`};
+}
+/* 기간 합계: 일별 기록이 있는 날은 일별로, 그보다 예전 달은 월 합계로 계산 */
+function statRange(a,b){
+  const D=dayTotals(),F=firstDaily(D);
+  const o={run:0,bike:0,swim:0,n:{run:0,bike:0,swim:0,weight:0,brick:0},days:0,rest:0,pain:[],max:{run:[0,null],bike:[0,null],swim:[0,null]},partial:false,wkDays:Array(7).fill(0)};
+  let d=new Date(a);
+  if(d<F){ // 일별 기록 이전: 월 단위로
+    o.partial=true;
+    while(d<F&&d<=b){const mt=monthTotals(d.getFullYear()),mi=d.getMonth();
+      const mEnd=new Date(d.getFullYear(),mi+1,0),last=new Date(Math.min(mEnd,b,addDays(F,-1)));
+      const f=(Math.round((last-d)/864e5)+1)/mEnd.getDate();   // 겹치는 날짜만큼 비율로
+      o.run+=mt.run[mi]*f;o.bike+=mt.bike[mi]*f;o.swim+=mt.swim[mi]*f;
+      d=new Date(d.getFullYear(),mi+1,1);}
+  }
+  for(;d<=b;d=addDays(d,1)){const t=D[ymd(d)];
+    if(!t||!(t.run||t.bike||t.swim||t.weight)){o.rest++;continue}
+    o.days++;o.wkDays[d.getDay()]++;
+    o.run+=t.run;o.bike+=t.bike;o.swim+=t.swim;
+    for(const k of ["run","bike","swim"])if(t[k]>0){o.n[k]++;const mx=k==="swim"?t.maxSwim/1000:t[k==="run"?"maxRun":"maxBike"];if(mx>o.max[k][0])o.max[k]=[mx,new Date(d)]}
+    if(t.weight)o.n.weight++;if(t.brick)o.n.brick++;if(t.pain)o.pain.push(new Date(d));}
+  // 달 단위로 딱 맞는 기간은 화면의 월 합계(엑셀 요약 포함)와 같은 값을 씀
+  const B=new Date(b),endM=new Date(B.getFullYear(),B.getMonth()+1,0);
+  if(a.getDate()===1&&(B.getDate()===endM.getDate()||ymd(B)===ymd(today()))){
+    let r=0,k=0,w=0;for(let x=new Date(a);x<=B;x=new Date(x.getFullYear(),x.getMonth()+1,1)){const mt=monthTotals(x.getFullYear()),mi=x.getMonth();r+=mt.run[mi];k+=mt.bike[mi];w+=mt.swim[mi]}
+    o.run=r;o.bike=k;o.swim=w;}
+  return o;
+}
+function sentenceStats(o,ks){
+  const parts=[];
+  for(const k of ks){
+    if(k==="weight"){parts.push(`웨이트 ${o.n.weight}번`);continue}
+    if(k==="brick"){parts.push(`브릭 ${o.n.brick}번`);continue}
+    parts.push(`${SPK[k].n} ${KM(k,o[k])}${o.partial?"":` (${o.n[k]}번)`}`);
+  }
+  return parts.join(", ");
+}
+
+function ansStats(s,ks,p){
+  const t=today();
+  if(!p)p={a:addDays(t,-27),b:t,end:t,label:"최근 4주",kind:"recent"};
+  const all=!ks.length, KS=all?["run","bike","swim","weight"]:ks;
+  const o=statRange(p.a,p.b);
+  const lbl=p.b<p.end&&p.kind!=="recent"?p.label.replace(/\(.*\)/,"")+`(${MDK(p.b)}까지)`:p.label;
+  // 비교
+  if(/비교|대비|보다|늘었|줄었|차이|많아|적어|좋아졌|나아졌|이맘때|같은\s*기간/.test(s)){
+    const byYear=/작년|지난\s*해|이맘때|전년/.test(s)&&p.kind!=="year";
+    const q=shiftPeriod(p,byYear),o2=statRange(q.a,q.b);
+    const cmp=(KS.filter(k=>k!=="weight"&&k!=="brick")).map(k=>{const d=o[k]-o2[k],pc=o2[k]?Math.round(d/o2[k]*100):null;
+      return `${josa(SPK[k].n,"은","는")} ${KM(k,o[k])}로 ${q.label}(${KM(k,o2[k])})보다 ${Math.abs(d)<0.05?"비슷해요":(d>0?KM(k,d)+" 늘었어요":KM(k,-d)+" 줄었어요")}${pc!=null&&Math.abs(d)>=0.05&&Math.abs(pc)<=300?` (${pc>0?"+":""}${pc}%)`:""}`});
+    if(KS.includes("weight"))cmp.push(`웨이트는 ${o.n.weight}번, ${q.label} ${o2.n.weight}번이에요`);
+    return `${lbl} 비교예요.\n`+cmp.join(".\n")+".";
+  }
+  // 가장 길게 / 최고
+  if(/가장|제일|최고|최장|최대|베스트|PB|멀리|길게|많이\s*(한|뛴|탄)\s*날/i.test(s)){
+    const K=KS.filter(k=>["run","bike","swim"].includes(k));
+    if(!K.length)return null;
+    if(o.partial&&!o.days)return `${lbl}은 일별 기록이 없어서 한 번에 간 최고 거리는 알 수 없어요. 일별 기록은 ${MDK(firstDaily(dayTotals()))} 이후부터 있어요.`;
+    return `${lbl} 한 번에 가장 길게 한 기록은 `+K.map(k=>o.max[k][1]?`${SPK[k].n} ${KM(k,o.max[k][0])}(${MDK(o.max[k][1])})`:`${SPK[k].n} 기록 없음`).join(", ")+"이에요.";
+  }
+  // 횟수
+  if(/몇\s*(번|회|일|날)|횟수|며칠|몇\s*일/.test(s)&&!/몇\s*(km|킬로|키로|미터)/.test(s)){
+    if(/쉬|쉰|휴식|안\s*한|못\s*한/.test(s))return `${lbl} 운동한 날은 ${o.days}일, 쉰 날은 ${o.rest}일이에요.`;
+    if(all)return `${lbl} 운동한 날은 ${o.days}일이에요. 달리기 ${o.n.run}번, 사이클 ${o.n.bike}번, 수영 ${o.n.swim}번, 웨이트 ${o.n.weight}번이에요.`;
+    return `${lbl} `+KS.map(k=>`${SPK[k].n} ${o.n[k]}번`).join(", ")+"이에요.";
+  }
+  // 평균
+  if(/평균/.test(s)){
+    const days=Math.round((p.b-p.a)/864e5)+1,wks=Math.max(1,days/7);
+    return `${lbl} 평균이에요.\n`+KS.filter(k=>["run","bike","swim"].includes(k)).map(k=>`${SPK[k].n} 한 번에 ${o.n[k]?KM(k,o[k]/o.n[k]):"-"}, 주당 ${KM(k,o[k]/wks)}`).join("\n");
+  }
+  // 쉰 날
+  if(/쉰\s*날|쉬었|휴식|안\s*한\s*날/.test(s))return `${lbl} 운동한 날 ${o.days}일, 쉰 날 ${o.rest}일이에요.`;
+  // 넘었어? 채웠어?
+  const th=s.match(/(\d+(?:\.\d+)?)\s*(킬로미터|킬로|키로|km|미터|m)?[^\d]*(넘었|넘겼|넘어|채웠|돌파|이상|됐|되나|될까)/i);
+  if(th){const v=+th[1],isM=th[2]&&/미터|^m$/i.test(th[2]);
+    const K=KS.filter(k=>["run","bike","swim"].includes(k)&&!(all&&k==="swim"&&!isM&&v>20));
+    return `${lbl} `+K.map(k=>{const x=k==="swim"&&isM?o[k]*1000:o[k],tgt=v,ok=x>=tgt-1e-9,u=k==="swim"&&isM?"m":"km";
+      return `${SPK[k].n} ${KM(k,o[k])} → ${ok?`${tgt.toLocaleString()}${u} 넘었어요!`:`${tgt.toLocaleString()}${u}까지 ${k==="swim"&&isM?Math.round(tgt-x).toLocaleString()+"m":fmt(tgt-x,1)+"km"} 남았어요`}`}).join(", ")+".";}
+  // 기본: 합계
+  const KZ=all?KS.filter(k=>k==="weight"?o.n.weight:o[k]>0):KS;
+  const body=sentenceStats(o,KZ);
+  if(!body)return `${lbl} 운동 기록이 없어요.`;
+  const extra=all&&!o.partial&&p.kind!=="day"?` 운동한 날은 ${o.days}일이에요.`:"";
+  return `${lbl} ${body}${/[가-힣]$/.test(body.replace(/\)$/,""))?josa(body.replace(/\)$/,""),"이에요","예요").slice(body.replace(/\)$/,"").length):"예요"}.${extra}${o.partial?" (일별 기록 이전 기간은 월 합계로 계산했어요)":""}`;
+}
+
+function ansLast(ks){
+  const D=dayTotals(),keys=Object.keys(D).sort().reverse(),K=ks.length?ks:["run","bike","swim","weight"];
+  return K.map(k=>{const d=keys.find(x=>k==="weight"?D[x].weight:k==="brick"?D[x].brick:D[x][k]>0);if(!d)return `${SPK[k].n} 기록은 아직 없어요`;
+    const ago=Math.round((today()-ymdD(d))/864e5);const v=k==="weight"||k==="brick"?"":` ${KM(k,D[d][k])}`;
+    return `마지막 ${josa(SPK[k].n,"은","는")} ${MDK(ymdD(d))}(${ago===0?"오늘":ago===1?"어제":ago+"일 전"})${v}`}).join(".\n")+"이에요.";
+}
+function ansBadgeNext(s){
+  const D=dayTotals(),hist=missionHistory(D),bb=badgeBook(D,hist);
+  let L=bb.next.filter(n=>n.thr>0&&n.cur<n.thr);
+  const ks=sportsIn(s);if(ks.length){const map={run:/run|m100/,bike:/bike/,swim:/swim/,brick:/brick/,weight:/care/};L=L.filter(n=>ks.some(k=>map[k]&&map[k].test(n.id))||ks.some(k=>n.n.includes(SPK[k].n.slice(0,2))))}
+  L=L.sort((a,b)=>b.cur/b.thr-a.cur/a.thr).slice(0,3);
+  if(!L.length)return "가까운 배지를 찾지 못했어요.";
+  const u=n=>n.unit==="m"?"m":n.unit;
+  const v=(n,x)=>n.unit==="km"?fmt(x,x%1?1:0):Math.round(x).toLocaleString();
+  return `지금 받을 가능성이 가장 높은 배지예요 (진행률 기준).\n`+L.map((n,i)=>`${i+1}. ${n.ic} ${n.n} (${TIER_KO[n.tier]}) — 지금 ${v(n,n.cur)}${u(n)}, ${Math.round(n.cur/n.thr*100)}%. ${v(n,n.thr-n.cur)}${u(n)} 남았어요`).join("\n");
+}
+function ansBadgeGot(){
+  const D=dayTotals(),bb=badgeBook(D,missionHistory(D)),E=bb.earned;
+  if(!E.length)return "아직 받은 배지가 없어요.";
+  const c={};E.forEach(e=>c[e.tier]=(c[e.tier]||0)+1);
+  const tiers=["diamond","gold","silver","bronze"].filter(t=>c[t]).map(t=>`${TIER_KO[t]} ${c[t]}개`).join(", ");
+  return `지금까지 받은 배지는 ${E.length}개예요 (${tiers}).\n최근에 받은 배지는 `+E.slice(0,3).map(e=>`${e.ic} ${e.n}`).join(", ")+"이에요.";
+}
+function ansChallenge(){return "지금 도전 미션이에요.\n"+challenges(dayTotals()).map(c=>`${c.n}: ${c.txt} (지금 최고 ${c.u==="m"?Math.round(c.val).toLocaleString()+"m":c.u==="회"?c.val+"회":fmt(c.val,1)+"km"})`).join("\n")}
+function ansWeekMission(){
+  const D=dayTotals(),wk=weekMissions(D,weekStart(today()));
+  const L=wk.list.filter(x=>!x.skip).map(x=>`${x.n} ${x.k==="weight"?x.val+"/"+x.target+"회":fmt(x.val,1)+"/"+fmt(x.target,1)+"km"}${x.done?" 완료":""}`);
+  return `이번 주 미션은 ${wk.total}개 중 ${wk.nDone}개 완료했어요.\n${L.join(", ")}.${wk.all?" 올클리어! 보너스 20점이에요.":wk.ok?" 하나만 빼고 다 했으니 연속 기록은 이어져요.":""}`;
+}
+function ansCoach(){
+  const c=coach(),bad=c.items.filter(i=>i.sev!=="good"),good=c.items.filter(i=>i.sev==="good");
+  if(!bad.length)return "최근 4주 기준으로 부족한 부분이 없어요. 지금 페이스 그대로 가면 돼요.";
+  return `최근 기록으로 보면 채워야 할 부분은 이거예요.\n`+bad.slice(0,3).map((i,n)=>`${n+1}. ${i.t} (${i.fig} ${i.figL})`).join("\n")+(good.length?`\n잘하고 있는 점: ${good.map(i=>i.t).slice(0,2).join(", ")}.`:"");
+}
+function ansRaces(s){
+  const L=[...races].sort((a,b)=>(a.date||"")<(b.date||"")?1:-1);
+  if(!L.length)return ansRace();
+  const td=ymd(today()),past=L.filter(r=>r.date&&r.date<=td),fut=L.filter(r=>r.date&&r.date>td).reverse();
+  if(/다음|예정|앞으로|남은/.test(s)&&fut.length)return `예정된 대회는 ${fut.length}개예요. `+fut.slice(0,3).map(r=>`${r.name} ${r.date.slice(0,4)}년 ${MDK(ymdD(r.date))}`).join(", ")+"이에요.";
+  return `기록된 대회는 ${L.length}개예요 (지난 대회 ${past.length}개).\n최근 대회는 `+past.slice(0,3).map(r=>`${r.name}(${r.date.replace(/-/g,".")})${r.result?` 기록 ${r.result}`:""}`).join(", ")+"이에요.";
+}
+function ansPhotos(){const n=photos.length+BASE_PHOTOS.length,by={};photos.forEach(p=>{const y=(p.date||"").slice(0,4)||"날짜 없음";by[y]=(by[y]||0)+1});
+  return `사진은 모두 ${n}장이에요.${Object.keys(by).length?" "+Object.keys(by).sort().reverse().map(y=>`${y}${/\d/.test(y)?"년":""} ${by[y]}장`).join(", ")+"이에요.":""}`}
+function ansPool(){const t=today(),p=goals.pool||{};const no=nextOpenDay(t);
+  const dows=(p.closedDow||[]).map(d=>DOW_KO[d]+"요일").join("·"),mons=(p.closedMonths||[]).map(m=>m+"월").join("·");
+  return `${poolOpen(t)?"오늘은 수영장이 열어요.":`오늘은 수영장이 쉬어요.${no?` 다음은 ${MDK(no)}(${DOW_KO[no.getDay()]})에 열어요.`:""}`} 쉬는 날은 ${josa(`${dows||"없음"}${mons?`, ${mons} 전체`:""}`,"이에요","예요")}.`}
+function ansLoad(){
+  const D=dayTotals(),t=today();let a=0;for(let i=0;i<7;i++)a+=LOAD(D[ymd(addDays(t,-i))]);
+  let c=0;for(let i=7;i<35;i++)c+=LOAD(D[ymd(addDays(t,-i))]);c/=4;const base=Math.max(c,PLAN_LOAD()),r=base?a/base:0;
+  return `최근 7일 운동량은 약 ${Math.round(a/60*10)/10}시간으로, 평소의 ${Math.round(r*100)}%예요. `+(r>=1.3?"많은 편이라 하루는 가볍게 쉬어 가는 게 좋아요.":r>=0.8?"적당한 수준이에요.":"평소보다 적어요. 이번 주에 조금 더 채워도 괜찮아요.");
+}
+function ansBestMonth(s,ks,p){
+  const K=(ks.find(k=>["run","bike","swim"].includes(k)))||"run";
+  const Y=today().getFullYear(),years=p&&p.kind==="year"?[p.a.getFullYear()]:/역대|지금까지|전체/.test(s)?[2024,2025,Y].filter((v,i,a)=>a.indexOf(v)===i):[Y];
+  let best=[-1,0,0];for(const y of years){const mt=monthTotals(y)[K];mt.forEach((v,m)=>{if(v>best[0])best=[v,y,m]})}
+  return `${years.length>1?"역대":years[0]+"년"} ${josa(SPK[K].n,"을","를")} 가장 많이 한 달은 ${best[1]}년 ${best[2]+1}월, ${KM(K,best[0])}예요.`;
+}
+function ansWeekday(p){const t=today(),o=statRange(p?p.a:new Date(t.getFullYear(),0,1),p?p.b:t);
+  const order=[1,2,3,4,5,6,0].map(d=>[DOW_KO[d],o.wkDays[d]]).sort((a,b)=>b[1]-a[1]);
+  return `${p?p.label:"올해"} 운동을 가장 많이 한 요일은 ${order[0][0]}요일(${order[0][1]}일), 가장 적은 요일은 ${order[6][0]}요일(${order[6][1]}일)이에요.`}
+function ansPain(p){const t=today();p=p||{a:addDays(t,-27),b:t,label:"최근 4주"};const o=statRange(p.a,p.b);
+  return o.pain.length?`${p.label} 통증이 기록된 날은 ${o.pain.length}일이에요: ${o.pain.slice(-4).map(MDK).join(", ")}.`:`${p.label} 통증 기록은 없어요.`}
+function ansGoalRate(){const Y=YEAR(),mt=monthTotals(Y);
+  return "올해 연 목표 달성률이에요. "+["run","bike","swim"].map(k=>`${SPK[k].n} ${Math.round(sum(mt[k])/(goals.annual[k]||1)*100)}% (${fmt(sum(mt[k]),0)}/${goals.annual[k].toLocaleString()}km)`).join(", ")+"."}
+
+/* 질문 이해: 먼저 특정 주제, 아니면 종목·기간으로 통계 */
+function ask(s){
+  const ks=sportsIn(s),p=periodOf(s);
+  if(/배지|뱃지|메달/.test(s)){
+    if(/받은|몇\s*개|모은|지금까지|획득한|땄|최근/.test(s)&&!/가능|확률|가까|곧|다음|남은|얼마나|쉬운|빨리/.test(s))return ansBadgeGot();
+    return ansBadgeNext(s);}
+  if(/도전\s*미션|도전/.test(s))return ansChallenge();
+  if(/(주간|이번\s*주|금주)\s*미션|미션\s*(현황|진행|몇\s*개|다\s*했)/.test(s))return ansWeekMission();
+  if(/오늘.*미션|미션.*(뭐|알려|있어)|오늘.*(뭐|뭘|무슨).*(해|하지|운동)|뭐\s*하지|뭐하지|뭘\s*해야/.test(s))return ansMission();
+  if(/레벨|경험치|연속|스트릭|점수/.test(s))return ansLevel();
+  if(/부족|약점|진단|보완|채워야|모자|뭐가\s*(문제|약)|개선|잘하고\s*있|어떤\s*훈련|뭘\s*더/.test(s))return ansCoach();
+  if(/과훈련|무리|피로|운동량|오버|너무\s*많이/.test(s))return ansLoad();
+  if(/수영장/.test(s))return ansPool();
+  if(/사진/.test(s))return ansPhotos();
+  if(/통증|아팠|부상|다친/.test(s))return ansPain(p);
+  if(/대회/.test(s)&&/지난|기록|결과|목록|몇\s*번|나간|참가|다음|예정|앞으로/.test(s)&&!/며칠|디데이|D-?day/i.test(s))return ansRaces(s);
+  if(/대회|디데이|D-?day|며칠\s*남|아이언맨|몇\s*주\s*남/i.test(s))return ansRace();
+  if(/달성률|몇\s*퍼|퍼센트|%/.test(s)&&/목표/.test(s))return ansGoalRate();
+  if(/현실\s*목표|연말|페이스/.test(s)||(/목표/.test(s)&&!/주간|이번\s*주/.test(s)))return ansYear(ks.find(k=>["run","bike","swim"].includes(k))||null);
+  if(/요일/.test(s))return ansWeekday(p);
+  if(/(가장|제일|최고로).*(많이|많은).*달(?!리)|몇\s*월(에|이)?\s*(가장|제일)|베스트\s*달/.test(s))return ansBestMonth(s,ks,p);
+  if(/마지막|언제/.test(s)&&!p)return ansLast(ks);
+  if(/이번\s*주|주간|금주/.test(s)&&!/지난/.test(s)&&!/비교|보다|대비|몇\s*번|가장|평균/.test(s)&&!ks.length)return ansWeek();
+  if(ks.length||p||/얼마나|몇\s*(km|킬로|키로|번|회)|거리|합계|총|누적|평균|비교|가장|제일|최고|쉰\s*날|쉬었/.test(s))return ansStats(s,ks,p);
+  return null;
+}
+
 function handle(t){
   const s=t.replace(/\s+/g," ");
   if(expectYes&&pendingSave){
@@ -1834,7 +2050,7 @@ function handle(t){
   if(/(방금|마지막).*(취소|지워|삭제)|기록.*(취소|지워)/.test(s)){undo();return}
   const w=parseWorkout(s);
   const has=w.run||w.bike||w.swim||w.weight;
-  const asking=/\?|뭐야|뭐지|뭐해|뭘|알려|어때|어떻게|얼마|몇|남았|됐어\s*$|했나|있어\?/.test(s)&&!/기록해|저장해|추가해|넣어/.test(s);
+  const asking=/\?|뭐야|뭐지|뭐해|뭘|알려|어때|어떻게|얼마|몇|남았|됐어\s*$|했나|했니|했지|있어\?|넘었|넘겼|채웠|보여|비교|언제|가장|제일|최고|평균|배지|미션|목표|대회|요일|맞아\?/.test(s)&&!/기록해|저장해|추가해|넣어/.test(s);
   if(has&&!asking){
     const d=parseDate(s);
     pendingSave={...w,date:d.date};expectYes=true;
@@ -1842,14 +2058,7 @@ function handle(t){
     speak(`${d.said} 기록으로 ${describe(w)}, 저장할까요?`,()=>{if(expectYes&&!P.hidden&&SR)listen()});
     return;
   }
-  let a=null;
-  if(/미션|오늘.*(뭐|뭘|무슨).*(해|운동)|뭐 하지|뭐하지/.test(s))a=ansMission();
-  else if(/이번\s*주|주간|금주/.test(s))a=ansWeek();
-  else if(/현실\s*목표|연말|올해|연간|누적|페이스/.test(s))a=ansYear(/달리기|러닝|런/.test(s)?"run":/자전거|사이클|싸이클/.test(s)?"bike":/수영/.test(s)?"swim":null);
-  else if(/대회|디데이|D-?day|며칠\s*남|아이언맨/i.test(s))a=ansRace();
-  else if(/레벨|경험치|연속|스트릭/.test(s))a=ansLevel();
-  else if(/마지막|최근|어제.*(했|뭐)/.test(s))a=ansRecent();
-  else if(/목표/.test(s))a=ansYear(null);
+  let a=null;try{a=ask(s)}catch(e){console.error(e);a=null}
   if(a){ACT.innerHTML="";speak(a,showMicBtn);return}
   if(has){speak("기록할 내용이면 ‘기록해 줘’라고 붙여서 말해 주세요.",showMicBtn);return}
   speak("잘 못 알아들었어요. 예를 들어 ‘오늘 달리기 10킬로 기록해 줘’ 또는 ‘오늘 미션 뭐야’라고 말해 보세요.",()=>{showMicBtn()});
