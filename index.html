@@ -1580,7 +1580,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261204-110651";
+const APP_VERSION="20261204-111259";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1757,8 +1757,9 @@ const SPORT=[
   {k:"run",re:/달리기|달렸|뛰었|뛰고|뛴|러닝|런닝|조깅|트레드밀|런(?![치닝])|마라톤/g},
   {k:"bike",re:/자전거|사이클|싸이클|바이크|라이딩|평로라|로라|탔/g},
   {k:"swim",re:/수영|스윔|헤엄/g}];
+const PACE_RE=/(?:페이스|평균\s*페이스|키로당|킬로당|km당)\s*(\d+)\s*분\s*(?:(\d+)\s*초)?|(\d+)\s*분\s*(\d+)\s*초\s*(?:페이스)?/;
 function parseWorkout(raw){
-  const s=norm(raw);
+  const s=norm(raw.replace(/메모\s*(?:는|은|:)?\s*.+$/,"")).replace(PACE_RE," ");   // 메모 뒤 내용과 페이스는 거리·시간 계산에서 뺌
   // 운동 시간
   let time=0,m;
   const tm=s.match(/(\d+(?:\.\d+)?)\s*시간(?:\s*(\d+)\s*분)?/);if(tm)time=Math.round(+tm[1]*60+(+tm[2]||0));
@@ -1796,8 +1797,32 @@ function parseWorkout(raw){
   const weight=/웨이트|근력|헬스|스쿼트|데드|벤치|근육 운동/.test(s);
   const brick=/브릭|근전환/.test(s)||(out.run>0&&out.bike>0);
   const pain=/통증|아파|아프|아픔|부상|쑤시|결려|저려|땡겨|당겨/.test(s);
-  const memo=(raw.match(/메모\s*(?:는|:)?\s*(.+)$/)||[])[1]||"";
+  const memo=extractMemo(raw);
   return {...out,weight,brick,pain,time,memo:memo.trim()};
+}
+/* 메모: 말한 문장에서 날짜·종목·거리·시간·'했어' 같은 말을 빼고 남은 내용 (장소, 함께한 사람, 느낌 등) */
+function extractMemo(raw){
+  const m=raw.match(/메모\s*(?:는|은|:)?\s*(.+)$/);if(m)return m[1].trim();
+  const pm=norm(raw).match(PACE_RE);
+  const pace=pm?`페이스 ${pm[1]||pm[3]}'${String(pm[2]||pm[4]||0).padStart(2,"0")}"`:"";
+  raw=pm?norm(raw).replace(PACE_RE," "):raw;
+  const JOSA=/(으로|에서|에|을|를|은|는|이|가|도|로|랑|이랑|하고|와|과)$/;
+  const SPW=/^(달리기|러닝|런닝|조깅|런|마라톤|트레드밀|자전거|사이클|싸이클|바이크|라이딩|평로라|로라|수영|스윔|웨이트|근력|헬스|근력운동|브릭|근전환|운동|훈련)$/;
+  const DATEW=/^(오늘|어제|그제|그저께|지난|이번|\d+일|\d+월|[월화수목금토일]요일|전)$/;
+  const FILL=/^(진행|진행했어|진행했어요|진행함|했어|했어요|했음|했다|했고|함|해|해줘|해\s*줘|줘|주세요|기록|기록해|기록해줘|저장|저장해|저장해줘|추가|추가해|추가해줘|넣어|넣어줘|부탁해|완료|완료했어|그리고|하고|뛰었어|뛰었고|뛰었다|뛰었음|뛰고|달렸어|달렸고|달렸다|달렸음|탔어|탔고|탔다|탔음|했지|다녀왔어|다녀왔고|돌았어|했습니다|했어용|킬로|키로|킬로미터|km|미터|m|분|시간|반|정도|쯤|약|총)$/i;
+  const keep=[];
+  for(const tok of norm(raw).trim().split(" ")){
+    if(!tok)continue;
+    if(/\d/.test(tok))continue;                    // 거리·시간·날짜 숫자
+    const base=tok.replace(JOSA,"");
+    if(SPW.test(base)||SPW.test(tok))continue;
+    if(DATEW.test(tok)||DATEW.test(base))continue;
+    if(FILL.test(tok)||FILL.test(base))continue;
+    if(/^(진행|운동|훈련)?(했|해|함)/.test(tok)&&tok.length<=5)continue;
+    keep.push(tok);
+  }
+  keep.push(pace);
+  return keep.filter(Boolean).join(" ").replace(/\s+([,.])/g,"$1").replace(/^[,\s]+|[,\s]+$/g,"").trim();
 }
 function describe(w){
   const a=[];if(w.run)a.push(`달리기 ${fmt(w.run,w.run%1?2:0)}km`);if(w.bike)a.push(`사이클 ${fmt(w.bike,w.bike%1?1:0)}km`);if(w.swim)a.push(`수영 ${w.swim.toLocaleString()}m`);if(w.weight)a.push("웨이트");
@@ -1844,7 +1869,7 @@ async function doSave(){
   if(!w)return;
   if(!fdb){speak("저장소에 연결되지 않았어요. 인터넷 연결을 확인해 주세요.",showMicBtn);return}
   const id=uid(),now=new Date().toISOString();
-  const doc={date:w.date,run:w.run,bike:w.bike,swim:w.swim,time:w.time||0,weight:w.weight,brick:w.brick,pain:w.pain,memo:(w.memo||"")+(w.memo?" ":"")+"(음성)",createdAt:now,updatedAt:now};
+  const doc={date:w.date,run:w.run,bike:w.bike,swim:w.swim,time:w.time||0,weight:w.weight,brick:w.brick,pain:w.pain,memo:w.memo||"",src:"voice",createdAt:now,updatedAt:now};
   justSaved=Date.now();
   try{const r=await settle(fdb.collection(COL.logs).doc(id).set(doc));lastVoiceId=id;
     ST.textContent=r==="queued"?"기기에 저장 · 연결되면 올라가요":"저장했어요";
@@ -2095,7 +2120,7 @@ function handle(t){
     const d=parseDate(s);
     pendingSave={...w,date:d.date};expectYes=true;
     ACT.innerHTML="";btn("✓ 저장",doSave);btn("고쳐서 저장",editInForm,true);btn("취소",()=>{pendingSave=null;expectYes=false;ST.textContent="취소했어요";SAY.textContent="";showMicBtn()},true);
-    speak(`${d.said} 기록으로 ${describe(w)}, 저장할까요?`,()=>{if(expectYes&&!P.hidden&&SR)listen()});
+    speak(`${d.said} 기록으로 ${describe(w)}${w.memo?`, 메모는 “${w.memo}”`:""}, 저장할까요?`,()=>{if(expectYes&&!P.hidden&&SR)listen()});
     return;
   }
   let a=null;try{a=ask(s)}catch(e){console.error(e);a=null}
