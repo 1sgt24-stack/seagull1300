@@ -345,6 +345,23 @@ select{appearance:auto}
 .nb b{font-size:14px;display:block;margin-bottom:4px}
 .nb small{font-size:12px;color:var(--muted);display:block;margin-top:4px}
 .nb .medal{width:44px;height:44px;font-size:24px;flex:none;filter:grayscale(.6);opacity:.8}
+.bcat{border:1px solid var(--line);border-radius:var(--r);background:var(--surface);margin-top:10px}
+.bcat>summary{list-style:none;display:flex;align-items:center;gap:10px;padding:12px 14px;cursor:pointer}
+.bcat>summary::-webkit-details-marker{display:none}
+.bcat>summary::after{content:"";width:8px;height:8px;border-right:2px solid var(--muted);border-bottom:2px solid var(--muted);transform:rotate(45deg);margin-left:auto;flex:none;transition:transform .2s}
+.bcat[open]>summary::after{transform:rotate(-135deg)}
+.bcat-ic{font-size:22px;width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:var(--surface-2);flex:none}
+.bcat-t{display:grid;gap:2px;min-width:0}
+.bcat-t b{font-size:15px}
+.bcat-t small{font-size:12px;color:var(--muted)}
+.tchips{display:flex;gap:4px;flex-wrap:wrap}
+.tchip{font-size:11px;padding:1px 7px;border-radius:99px;font-weight:600;background:var(--surface-2);color:var(--ink)}
+.tchip.diamond{background:#DDF1FA;color:#0E5D7A}.tchip.gold{background:#FBEFC8;color:#7A5A00}.tchip.silver{background:#E8ECEF;color:#45525B}.tchip.bronze{background:#F4E2D4;color:#7A4520}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .tchip{filter:brightness(.85)}}
+.bcat-body{padding:0 14px 14px}
+.bsub{font-size:12.5px;color:var(--muted);margin:12px 0 6px;font-weight:600}
+.bnext{font-size:13px;color:var(--muted);margin:2px 0 4px;line-height:1.5;padding:8px 10px;border-radius:10px;background:var(--surface-2)}
+.bnext b{color:var(--ink);font-weight:600}
 .badge-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
 .medal.t-bronze{box-shadow:0 0 0 3px #C88A5A}
 .medal.t-silver{box-shadow:0 0 0 3px #A9B4BC}
@@ -1168,8 +1185,33 @@ function badgeBook(D,hist){
   next.sort((a,b)=>(b.cur/b.thr)-(a.cur/a.thr));
   return {earned:B,next};
 }
-let badgeAll=false;
-document.addEventListener("click",e=>{const b=e.target.closest("#badgeMore");if(!b)return;badgeAll=!badgeAll;renderMissions()});
+/* 획득 배지를 종목·꾸준함으로 묶어서 보여 줌 */
+const BCATS=[
+  {k:"run",ic:"🏃",n:"달리기",subs:[["run1","한 번에 달린 거리"],["runT","누적 거리"],["yrun","한 해 기록"],["m100","한 달 100km"]]},
+  {k:"bike",ic:"🚴",n:"사이클",subs:[["bike1","한 번에 탄 거리"],["bikeT","누적 거리"],["ybike","한 해 기록"]]},
+  {k:"swim",ic:"🏊",n:"수영",subs:[["swim1","한 번에 수영한 거리"],["swimT","누적 거리"],["yswim","한 해 기록"]]},
+  {k:"brick",ic:"⚡",n:"브릭",subs:[["brick","브릭 훈련"]]},
+  {k:"habit",ic:"🔗",n:"꾸준함",subs:[["streak","연속 미션"],["allc","주간 미션 올클리어"],["days","한 해 운동한 날"],["care","관리 미션"]]}];
+const subOf=id=>{const m=id.match(/^(y(?:run|bike|swim)|days|[a-z0-9]+?)(?:20\d\d)?-\d+$/i);return m?m[1]:id.split("-")[0]};
+const TORD={diamond:0,gold:1,silver:2,bronze:3};
+let bcatOpen={};try{bcatOpen=JSON.parse(localStorage.getItem("gull-bcat")||"{}")}catch(e){}
+document.addEventListener("toggle",e=>{const d=e.target;if(!d.classList||!d.classList.contains("bcat"))return;bcatOpen[d.dataset.k]=d.open;try{localStorage.setItem("gull-bcat",JSON.stringify(bcatOpen))}catch(e){}},true);
+function badgeCats(got,next,fmtN){
+  return BCATS.map(c=>{
+    const keys=c.subs.map(x=>x[0]);
+    const mine=got.filter(b=>keys.includes(subOf(b.id)));
+    const nx=next.filter(b=>keys.includes(subOf(b.id))&&b.cur<b.thr).sort((a,b)=>b.cur/b.thr-a.cur/a.thr)[0];
+    const tc={};mine.forEach(b=>tc[b.tier]=(tc[b.tier]||0)+1);
+    const chips=["diamond","gold","silver","bronze"].filter(t=>tc[t]).map(t=>`<span class="tchip ${t}">${TIER_KO[t]} ${tc[t]}</span>`).join("");
+    const latest=mine.map(b=>b.d).sort().pop();
+    const body=c.subs.map(([sk,sn])=>{const L=mine.filter(b=>subOf(b.id)===sk).sort((a,b)=>b.d.localeCompare(a.d)||TORD[a.tier]-TORD[b.tier]);
+      if(!L.length)return "";
+      return `<p class="bsub">${sn} · ${L.length}개</p><div class="badge-grid">${L.map(x=>`<div class="badge on t-${x.tier}" title="${esc(x.n)}"><span class="medal t-${x.tier}">${x.ic}</span><b>${esc(x.n)}</b><small>${esc(x.d.replace(/-/g,'.'))} · ${TIER_KO[x.tier]}</small></div>`).join("")}</div>`}).join("");
+    const open=bcatOpen[c.k]!=null?bcatOpen[c.k]:false;
+    return `<details class="bcat" data-k="${c.k}"${open?" open":""}><summary><span class="bcat-ic">${c.ic}</span><span class="bcat-t"><b>${c.n} <span class="muted" style="font-weight:500">${mine.length}개</span></b><span class="tchips">${chips||'<small>아직 없음</small>'}</span>${latest?`<small>최근 획득 ${latest.replace(/-/g,'.')}</small>`:""}</span></summary>
+      <div class="bcat-body">${nx?`<p class="bnext">다음 목표 <b>${esc(nx.n)}</b> · ${Math.round(nx.cur/nx.thr*100)}% (${fmtN(nx.cur,nx.unit)}/${fmtN(nx.thr,nx.unit)}${nx.unit})</p>`:""}${body||'<p class="muted" style="margin:8px 0 0">아직 받은 배지가 없어요.</p>'}</div></details>`;
+  }).join("");
+}
 function badgeList(D,hist){
   const dates=Object.keys(D).sort();
   const first=f=>{for(const d of dates) if(f(D[d])) return d; return null};
@@ -1298,12 +1340,10 @@ function renderMissions(){
       <p class="ms-goal">${esc(c.txt)}</p>${bar(p,c.col)}<p class="muted ms-why">최근 ${c.u==="회"?"4주":"8주"} 최고 ${cur}${c.u}</p></div>`}).join("");
   const bb=badgeBook(D,hist), got=bb.earned;
   $("#badgeCount").textContent=`획득 ${got.length}개 · 달성하면 다음 단계가 자동으로 생겨요`;
-  const shown=badgeAll?got:got.slice(0,12);
   const fmtN=(v,u)=>u==="m"?Math.round(v).toLocaleString():u==="km"?fmt(v,v<100?1:0):Math.floor(v).toLocaleString();
   $("#badges").innerHTML=`<h4 class="bd-h">다음 배지</h4><div class="next-badges">${bb.next.slice(0,8).map(x=>`<div class="nb"><span class="medal t-${x.tier}">${x.ic}</span><div style="min-width:0"><b>${esc(x.n)}</b>${bar(x.cur/x.thr*100,"var(--accent)")}<small>${fmtN(x.cur,x.unit)} / ${fmtN(x.thr,x.unit)}${x.unit} · ${TIER_KO[x.tier]}</small></div></div>`).join("")}</div>
-    <h4 class="bd-h">획득한 배지 <small>${got.length}개</small></h4>
-    <div class="badge-grid">${shown.map(x=>`<div class="badge on t-${x.tier}" title="${esc(x.n)}"><span class="medal t-${x.tier}">${x.ic}</span><b>${esc(x.n)}</b><small>${esc(x.d.replace(/-/g,'.'))} · ${TIER_KO[x.tier]}</small></div>`).join("")||'<p class="muted">아직 받은 배지가 없어요.</p>'}</div>
-    ${got.length>12?`<button class="btn ghost sm" type="button" id="badgeMore" style="margin-top:10px">${badgeAll?'접기':`전체 ${got.length}개 보기`}</button>`:''}`;
+    <h4 class="bd-h">획득한 배지 <small>${got.length}개 · 눌러서 펼치기</small></h4>
+    ${got.length?badgeCats(got,bb.next,fmtN):'<p class="muted">아직 받은 배지가 없어요.</p>'}`;
   // 달성 축하
   const sig={wk:wk.list.filter(x=>x.done).map(x=>x.k),ch:ch.map(c=>c.target),badges:got.map(x=>x.id),names:Object.fromEntries(got.map(x=>[x.id,x.n])),lv};
   if(logsLoaded&&prevMs&&Date.now()-justSaved<10000){
@@ -1540,7 +1580,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261203-093932";
+const APP_VERSION="20261204-110651";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
