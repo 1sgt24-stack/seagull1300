@@ -157,6 +157,34 @@ td.d{font-weight:700;white-space:nowrap}
 .pips b.on{border-color:transparent}
 
 /* race */
+.ye-bigs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.ye-big{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--c);border-radius:var(--r);padding:14px 16px;display:grid;gap:4px}
+.ye-big b{font-size:48px;font-weight:700;line-height:1}.ye-big b small{font-size:18px;color:var(--muted);margin-left:4px;font-weight:600}
+.ye-cmp{font-size:13px;color:var(--muted)}.ye-big .ye-cmp b{font-size:inherit;font-family:var(--f-body);font-weight:700;line-height:inherit}
+.ye-tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}
+.ye-tile{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px;display:grid;gap:2px;align-content:start;min-width:0}
+.ye-ic{font-size:22px}.ye-l{font-size:12.5px;color:var(--muted)}.ye-tile b{font-size:20px;line-height:1.25}
+.ye-tile small{font-size:12px;color:var(--muted);line-height:1.4;overflow-wrap:anywhere}
+.ye-row{display:grid;grid-template-columns:52px minmax(0,1fr);gap:8px;align-items:end;margin-top:10px}
+.ye-rl{font-size:12.5px;color:var(--muted);padding-bottom:2px}
+.ye-bars{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:4px;height:56px;align-items:end}
+.ye-bars span{display:block;height:var(--h);background:var(--c);opacity:.55;border-radius:3px 3px 0 0}
+.ye-bars span.top{opacity:1}
+.ye-ml{height:auto}.ye-ml i{font-style:normal;font-size:11px;color:var(--muted);text-align:center;font-family:var(--f-num)}
+@media (max-width:760px){.ye-bigs{grid-template-columns:minmax(0,1fr)}.ye-big b{font-size:40px}.ye-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.pr-head{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap;margin-bottom:10px}
+.pr-total{font-weight:700;font-size:52px;line-height:1;color:var(--ink)}
+.pr-vs{display:grid;justify-items:end;gap:6px;font-size:14px;color:var(--muted)}
+.pr-vs b{font-size:20px;color:var(--ink)}
+.pr-rows{display:grid;gap:0;border-top:1px solid var(--line)}
+.pr-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto 64px;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
+.pr-row .dot{width:10px;height:10px;border-radius:50%}
+.pr-n{display:grid;gap:2px;min-width:0}.pr-n small{font-size:12px;color:var(--muted);line-height:1.4}
+.pr-v{display:grid;justify-items:end;font-size:20px;font-weight:600;line-height:1.1}.pr-v small{font-size:11.5px;color:var(--muted);font-family:var(--f-body);font-weight:400}
+.pr-g{text-align:right;font-size:18px;font-weight:600}
+.pr-tip{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:13.5px;line-height:1.55}
+.season-note{margin:4px 0 12px;padding:10px 12px;border-radius:10px;background:var(--surface-2);font-size:13.5px;line-height:1.55}
+.season-note b{color:var(--accent)}
 .split-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px}
 @media (max-width:760px){.split-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .split{background:var(--surface);border:1px solid var(--line);border-radius:var(--r);padding:14px 16px;display:grid;gap:4px}
@@ -376,6 +404,7 @@ select{appearance:auto}
     <span class="conn" id="conn"><i></i><b>연결 중</b></span>
     <ul>
       <li><a class="link" href="#mission">미션</a></li>
+      <li><a class="link" href="#yearend">연말 결산</a></li>
       <li><a class="link" href="#season">시즌 현황</a></li>
       <li><a class="link" href="#gaps">부족한 부분</a></li>
       <li><a class="link" href="#methods">채우는 방법</a></li>
@@ -417,6 +446,7 @@ select{appearance:auto}
   </div>
   <div class="panel" style="margin-top:16px">
     <div class="row-head"><h3>이번 주 미션</h3><span class="muted" id="wkMsRange"></span></div>
+    <p class="season-note" id="seasonNote" hidden></p>
     <div class="ms-grid" id="weekMissions"></div>
   </div>
   <div class="panel" style="margin-top:16px">
@@ -427,6 +457,15 @@ select{appearance:auto}
     <div class="row-head"><h3>배지</h3><span class="muted" id="badgeCount"></span></div>
     <div class="badges" id="badges"></div>
   </div>
+</div></section>
+
+<section id="yearend"><div class="wrap">
+  <div class="sec-head">
+    <div><p class="eyebrow">Year in review</p><h2 id="yeTitle">연말 결산</h2></div>
+    <p class="muted">한 해 동안 쌓은 거리와 최고 기록, 받은 배지를 한눈에 봐요. 이미지로 저장해서 공유할 수 있어요.</p>
+  </div>
+  <div class="tabs" id="yeChips" role="group" aria-label="결산 연도" style="margin-bottom:12px"></div>
+  <div id="yeBody"></div>
 </div></section>
 
 <section id="season"><div class="wrap">
@@ -504,6 +543,7 @@ select{appearance:auto}
   </div>
   <div class="split-grid" id="splits"></div>
   <p class="muted" style="margin-top:10px;font-size:14px" id="splitSum"></p>
+  <div class="panel predict" id="predict" style="margin-top:16px"></div>
   <div class="timeline" id="timeline"></div>
 
   <div class="panel" style="margin-top:16px">
@@ -851,14 +891,163 @@ function renderRace(){
   const rd=parseYmd(r.date),dd=Math.ceil((rd-today())/864e5);
   $("#dday").textContent=dd>0?`D-${dd}`:dd===0?"D-DAY":`D+${-dd}`;
   $("#raceDate").textContent=`${rd.getFullYear()}.${pad(rd.getMonth()+1)}.${pad(rd.getDate())}`;
-  const phases=[
-    {from:"2026-11-01",to:"2026-12-31",w:"2026.11–12",h:"동계 기초",b:"런 주 3회 재개, 로라 Z2, 수영 2km, 웨이트 유지"},
-    {from:"2027-01-01",to:"2027-02-28",w:"2027.01–02",h:"마일리지 빌드",b:"런 월 120km, 로라 스윗스팟, 1,900m 연속 수영"},
-    {from:"2027-03-01",to:"2027-04-30",w:"2027.03–04",h:"특화 훈련",b:"야외 100km 라이딩, 템포 런, 격주 브릭"},
-    {from:"2027-05-01",to:"2027-05-31",w:"2027.05",h:"레이스 준비",b:"레이스 페이스 브릭, 오픈워터, 바꿈 리허설"},
-    {from:"2027-06-01",to:"2027-06-30",w:"2027.06",h:"테이퍼 & 레이스",b:"훈련량 40~50% 감소, 컨디션 관리"}];
-  const tk=ymd(today());
-  $("#timeline").innerHTML=phases.map(p=>{const now=tk>=p.from&&tk<=p.to;return `<div class="${now?'now':''}"><span class="when">${p.w}${now?' · 지금':''}</span><h3 style="font-size:15px">${p.h}</h3><span class="muted">${p.b}</span></div>`}).join("");
+  const plan=seasonPlan(),tk=today();
+  const short=d=>`${d.getMonth()+1}.${d.getDate()}`;
+  $("#timeline").innerHTML=plan.map(p=>{const now=tk>=p.from&&tk<=p.to;
+    return `<div class="${now?'now':''}"><span class="when">${short(p.from)}–${short(p.to)}${now?' · 지금':''}</span><h3 style="font-size:15px">${esc(p.n)} <small class="muted" style="font-weight:500">${Math.max(1,Math.round((p.to-p.from)/(7*864e5)))}주</small></h3><span class="muted">${esc(p.tip)}</span>${p.rec.length?`<span class="muted" style="font-size:12.5px">회복 주간: ${p.rec.map(short).join(", ")}</span>`:""}</div>`}).join("");
+}
+
+/* ===== 연말 결산 ===== */
+let yeYear=null;
+function yearStats(Y){
+  const mt=monthTotals(Y),pv=monthTotals(Y-1),D=dayTotals();
+  const T=today(),part=Y===T.getFullYear();
+  const prevTo=k=>{if(!part)return sum(pv[k]);const M=T.getMonth(),dim=new Date(Y,M+1,0).getDate();return sum(pv[k].slice(0,M))+pv[k][M]*T.getDate()/dim};   // 올해가 안 끝났으면 작년 같은 날짜까지
+  const o={Y,run:sum(mt.run),bike:sum(mt.bike),swim:sum(mt.swim),prev:{run:prevTo("run"),bike:prevTo("bike"),swim:prevTo("swim")},months:mt,daily:false};
+  const keys=Object.keys(D).filter(k=>k.startsWith(Y+"-")).sort();
+  if(keys.length){
+    o.daily=true;const act=keys.filter(k=>{const t=D[k];return t.run||t.bike||t.swim||t.weight});
+    o.days=act.length;o.weight=sum(keys.map(k=>D[k].weight));o.brick=keys.filter(k=>D[k].brick).length;
+    const best=f=>{let v=0,d=null;for(const k of keys){const x=f(D[k]);if(x>v){v=x;d=k}}return {v,d}};
+    o.maxRun=best(t=>t.maxRun);o.maxBike=best(t=>t.maxBike);o.maxSwim=best(t=>t.maxSwim);
+    let run=0,bestS=0,prevK=null;for(const k of act){run=prevK&&ymd(addDays(parseYmd(prevK),1))===k?run+1:1;bestS=Math.max(bestS,run);prevK=k}o.streak=bestS;
+    const wd=Array(7).fill(0);act.forEach(k=>wd[parseYmd(k).getDay()]++);o.topDow=wd.indexOf(Math.max(...wd));
+  }
+  let bm=0;mt.run.forEach((v,i)=>{if(v>mt.run[bm])bm=i});o.bestMonth={m:bm,v:mt.run[bm]};
+  const D2=dayTotals();o.badges=badgeBook(D2,missionHistory(D2)).earned.filter(b=>(b.d||"").startsWith(String(Y)));
+  o.races=[...races,...PAST_RACES].filter(r=>(r.date||"").startsWith(String(Y))).sort((a,b)=>a.date.localeCompare(b.date));
+  const t=today();o.partial=Y===t.getFullYear();o.asOf=o.partial?`${t.getMonth()+1}월 ${t.getDate()}일까지`:"";
+  return o;
+}
+const yePct=(a,b)=>b?Math.round((a-b)/b*100):null;
+function renderYearEnd(){
+  const host=$("#yeBody");if(!host)return;
+  const t=today(),years=Object.keys(SUMMARY.months).map(Number).filter(y=>y<=t.getFullYear()).sort((a,b)=>b-a);
+  if(yeYear==null)yeYear=t.getMonth()===0?t.getFullYear()-1:t.getFullYear();
+  if(!years.includes(yeYear))yeYear=years[0];
+  $("#yeChips").innerHTML=years.map(y=>`<button class="tab" type="button" data-ye="${y}" aria-pressed="${y===yeYear}">${y}년</button>`).join("");
+  const o=yearStats(yeYear);
+  $("#yeTitle").textContent=`${yeYear} 결산`;
+  const big=(k,n,col)=>{const v=o[k],p=yePct(v,o.prev[k]);return `<div class="ye-big" style="--c:${col}"><span class="eyebrow">${n}</span><b class="num">${k==="swim"?fmt(v,1):Math.round(v).toLocaleString()}<small>km</small></b><span class="ye-cmp">${p==null?`${yeYear-1}년 기록 없음`:`${o.partial?"작년 같은 기간":`${yeYear-1}년`} 대비 <b style="color:${p>=0?'var(--good)':'var(--bad)'}">${p>=0?'+':''}${p}%</b>`}</span></div>`};
+  const tile=(ic,l,v,sub)=>`<div class="ye-tile"><span class="ye-ic">${ic}</span><span class="ye-l">${l}</span><b>${v}</b>${sub?`<small>${sub}</small>`:""}</div>`;
+  const dd=d=>d?`${+d.slice(5,7)}월 ${+d.slice(8)}일`:"";
+  const tiles=[];
+  if(o.daily){
+    tiles.push(tile("📆","운동한 날",`${o.days}일`,`웨이트 ${o.weight}회 · 브릭 ${o.brick}회`));
+    tiles.push(tile("🏃","가장 길게 달린 날",`${fmt(o.maxRun.v,1)}km`,dd(o.maxRun.d)));
+    tiles.push(tile("🚴","가장 길게 탄 날",`${fmt(o.maxBike.v,o.maxBike.v<100?1:0)}km`,dd(o.maxBike.d)));
+    tiles.push(tile("🏊","가장 길게 수영한 날",`${Math.round(o.maxSwim.v).toLocaleString()}m`,dd(o.maxSwim.d)));
+    tiles.push(tile("🔥","최장 연속 운동",`${o.streak}일`,`자주 운동한 요일: ${DOW_KO[o.topDow]}요일`));
+  }
+  tiles.push(tile("📅","가장 많이 달린 달",`${o.bestMonth.m+1}월`,`${fmt(o.bestMonth.v,1)}km`));
+  tiles.push(tile("🏅","새로 받은 배지",`${o.badges.length}개`,o.badges.slice(0,2).map(b=>b.n).join(", ")));
+  if(o.races.length)tiles.push(tile("🏁","참가 대회",`${o.races.length}개`,o.races.map(r=>`${r.name}${r.result?` ${r.result}`:""}`).join(" · ")));
+  const bars=(k,col,n)=>{const v=o.months[k],mx=Math.max(...v,0.001);
+    return `<div class="ye-row"><span class="ye-rl">${n}</span><div class="ye-bars">${v.map((x,i)=>`<span title="${i+1}월 ${fmt(x,1)}km" style="--h:${Math.max(x>0?4:0,Math.round(x/mx*100))}%;--c:${col}"${i===o.bestMonth.m&&k==="run"?' class="top"':''}></span>`).join("")}</div></div>`};
+  host.innerHTML=`<p class="muted" style="margin:0 0 12px;font-size:13.5px">${o.partial?`${o.asOf} 기록이에요. 남은 날 기록도 자동으로 더해져요.`:"한 해 전체 기록이에요."}${o.daily?"":" 이 해는 월 합계만 있어서 날짜별 최고 기록은 없어요."}</p>
+    <div class="ye-bigs">${big("run","달리기","var(--run)")}${big("bike","사이클","var(--bike)")}${big("swim","수영","var(--swim)")}</div>
+    <div class="ye-tiles">${tiles.join("")}</div>
+    <div class="panel" style="margin-top:14px"><div class="row-head"><h3>월별 거리</h3><span class="muted" style="font-size:13px">막대에 손가락을 올리면 거리가 보여요</span></div>
+      ${bars("run","var(--run)","달리기")}${bars("bike","var(--bike)","사이클")}${bars("swim","var(--swim)","수영")}
+      <div class="ye-row"><span class="ye-rl"></span><div class="ye-bars ye-ml">${Array.from({length:12},(_,i)=>`<i>${i+1}</i>`).join("")}</div></div></div>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px"><button class="btn" type="button" id="yeShare">이미지로 저장·공유</button></div>`;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-ye]");if(b){yeYear=+b.dataset.ye;renderYearEnd();return}
+  if(e.target.closest("#yeShare"))shareYearCard(yeYear)});
+
+/* 공유용 이미지 (1080×1350) */
+async function shareYearCard(Y){
+  const btn=$("#yeShare");if(btn){btn.disabled=true;btn.textContent="이미지 만드는 중…"}
+  try{
+    try{await Promise.all([document.fonts.load('700 120px "Barlow Condensed"'),document.fonts.load('700 40px "IBM Plex Sans KR"'),document.fonts.load('400 30px "IBM Plex Sans KR"')])}catch(e){}
+    const o=yearStats(Y),W=1080,H=1350,c=document.createElement("canvas");c.width=W;c.height=H;const x=c.getContext("2d");
+    const KR='"IBM Plex Sans KR","Apple SD Gothic Neo","Malgun Gothic",sans-serif',NUM='"Barlow Condensed","IBM Plex Sans KR",sans-serif';
+    const g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,"#0F1E2B");g.addColorStop(1,"#14506A");x.fillStyle=g;x.fillRect(0,0,W,H);
+    // 갈매기 마크
+    x.strokeStyle="#E8601C";x.lineWidth=7;x.beginPath();x.moveTo(80,112);x.bezierCurveTo(100,82,120,82,140,112);x.bezierCurveTo(160,82,180,82,200,112);x.stroke();
+    x.fillStyle="rgba(255,255,255,.75)";x.font=`600 30px ${KR}`;x.fillText("갈매기 1300 프로젝트",224,112);
+    x.fillStyle="#FFFFFF";x.font=`700 150px ${NUM}`;x.fillText(String(Y),76,290);
+    x.font=`700 150px ${NUM}`;const yw=x.measureText(String(Y)).width;x.fillStyle="#FFB07E";x.font=`700 72px ${KR}`;x.fillText("결산",76+yw+24,286);
+    if(o.partial){x.fillStyle="rgba(255,255,255,.6)";x.font=`400 28px ${KR}`;x.fillText(o.asOf,76,340)}
+    const cols=[["달리기",o.run,o.prev.run,"#FF8340"],["사이클",o.bike,o.prev.bike,"#A88EEB"],["수영",o.swim,o.prev.swim,"#5DB4E8"]];
+    cols.forEach(([n,v,p,col],i)=>{const X=76+i*318,Y0=410;
+      x.fillStyle=col;x.fillRect(X,Y0,6,210);
+      x.fillStyle="rgba(255,255,255,.7)";x.font=`600 30px ${KR}`;x.fillText(n,X+26,Y0+34);
+      const s=n==="수영"?fmt(v,1):Math.round(v).toLocaleString();let fs=96;x.font=`700 ${fs}px ${NUM}`;
+      while(fs>56&&x.measureText(s).width+60>270){fs-=4;x.font=`700 ${fs}px ${NUM}`}   // 칸 안에 들어가게 글자 줄이기
+      x.fillStyle="#FFFFFF";x.fillText(s,X+24,Y0+124);
+      const sw=x.measureText(s).width;x.font=`600 34px ${NUM}`;x.fillStyle="rgba(255,255,255,.7)";x.fillText("km",X+30+sw,Y0+124);
+      const pc=yePct(v,p);if(pc!=null){x.font=`700 40px ${NUM}`;x.fillStyle=pc>=0?"#5CC793":"#F06A73";x.fillText(`${pc>=0?"+":""}${pc}%`,X+26,Y0+176);
+        x.font=`400 22px ${KR}`;x.fillStyle="rgba(255,255,255,.55)";x.fillText(o.partial?"작년 같은 기간 대비":`${Y-1}년 대비`,X+26,Y0+208)}});
+    // 하이라이트
+    const hl=[];if(o.daily){hl.push(["운동한 날",`${o.days}일`]);hl.push(["가장 길게 달린 날",`${fmt(o.maxRun.v,1)}km`]);hl.push(["가장 길게 탄 날",`${fmt(o.maxBike.v,0)}km`]);hl.push(["최장 연속 운동",`${o.streak}일`])}
+    hl.push(["가장 많이 달린 달",`${o.bestMonth.m+1}월 · ${fmt(o.bestMonth.v,0)}km`]);hl.push(["새로 받은 배지",`${o.badges.length}개`]);
+    hl.slice(0,6).forEach(([l,v],i)=>{const X=76+(i%2)*474,Y0=660+Math.floor(i/2)*118;
+      x.fillStyle="rgba(255,255,255,.08)";if(x.roundRect){x.beginPath();x.roundRect(X,Y0,454,100,18);x.fill()}else x.fillRect(X,Y0,454,100);
+      x.fillStyle="rgba(255,255,255,.65)";x.font=`400 26px ${KR}`;x.fillText(l,X+24,Y0+38);
+      x.fillStyle="#FFFFFF";x.font=`700 40px ${KR}`;x.fillText(v,X+24,Y0+84)});
+    // 월별 달리기 막대
+    const by=1060,bh=150,mx=Math.max(...o.months.run,1);x.fillStyle="rgba(255,255,255,.65)";x.font=`600 26px ${KR}`;x.fillText("월별 달리기",76,by-14);
+    o.months.run.forEach((v,i)=>{const bw=56,X=76+i*78,h=Math.round(v/mx*bh);x.fillStyle=i===o.bestMonth.m?"#FF8340":"#B86A44";x.fillRect(X,by+bh-h+10,bw,h);
+      x.fillStyle="rgba(255,255,255,.55)";x.font=`600 24px ${NUM}`;x.fillText(String(i+1),X+bw/2-(i>=9?12:6),by+bh+44)});
+    x.fillStyle="rgba(255,255,255,.5)";x.font=`400 24px ${KR}`;x.fillText(`다음 목표 · ${goals.race.name}`,76,H-50);
+    const blob=await new Promise(r=>c.toBlob(r,"image/png"));
+    const file=new File([blob],`갈매기1300-${Y}-결산.png`,{type:"image/png"});
+    if(navigator.canShare&&navigator.canShare({files:[file]})){try{await navigator.share({files:[file],title:`갈매기 1300 · ${Y} 결산`})}catch(e){}}
+    else{const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=file.name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1500)}
+    window.__yeCanvas=c;
+  }finally{if(btn){btn.disabled=false;btn.textContent="이미지로 저장·공유"}}
+}
+
+/* ===== 대회 예상 기록: 시간 기록이 있으면 최근 페이스로, 없으면 2026 대회 기록 + 최근 훈련량 변화로 추정 ===== */
+const RACE26={date:"2026-06-14",swim:40,t:10,bike:151,run:115};   // 2026 고성 70.3 실제 5:16 (구간은 추정)
+function timedPace(k,days=56){
+  const from=ymd(addDays(today(),-days+1)),L=[];
+  for(const e of allEntries()){
+    if(e.date<from)continue;const tm=+e.time||0;if(!tm)continue;
+    const ks=["run","bike","swim"].filter(x=>(+e[x]||0)>0);if(ks.length!==1||ks[0]!==k)continue;   // 한 종목만 한 기록
+    const d=k==="swim"?(+e.swim)/1000:+e[k];if(d<(k==="run"?3:k==="bike"?15:0.5))continue;
+    const mpk=tm/d;if(k==="run"&&(mpk<3||mpk>10))continue;if(k==="bike"&&(mpk<1.2||mpk>4))continue;if(k==="swim"&&(mpk<12||mpk>40))continue;
+    L.push({d,tm});}
+  if(L.length<2)return null;
+  return {n:L.length,mpk:sum(L.map(x=>x.tm))/sum(L.map(x=>x.d))};
+}
+function predictRace(){
+  const t=today(),D=dayTotals(),s8=sumRange(D,addDays(t,-55),t),r=goals.race;
+  const ref=parseYmd(RACE26.date),then8=sumRange(D,addDays(ref,-56),addDays(ref,-1));
+  const volF=k=>{const now=s8[k],was=then8[k];if(!was||!now)return {f:1,r:null};const ratio=now/was;return {f:Math.min(1.06,Math.max(0.92,1-0.06*Math.log2(ratio))),r:ratio}};
+  const volTxt=(k,v)=>v.r==null?"최근 훈련량 정보 부족":`최근 8주 훈련량이 2026 대회 전 8주의 ${Math.round(v.r*100)}%`;
+  const items=[];
+  { // 수영
+    const P=timedPace("swim"),fat=s8.maxSwim>=1900?1:s8.maxSwim>=1500?1.03:1.06;
+    if(P)items.push({k:"swim",n:"수영 1.9km",m:P.mpk*1.9*0.97*fat,tg:r.swim,basis:`최근 ${P.n}회 평균 100m ${mmss(P.mpk/10)} · 슈트 효과 반영${fat>1?" · 연속 거리 부족 감안":""}`,timed:true});
+    else{const v=volF("swim");items.push({k:"swim",n:"수영 1.9km",m:RACE26.swim*v.f,tg:r.swim,basis:`2026 대회 약 ${RACE26.swim}분 기준 · ${volTxt("swim",v)}`});}
+  }
+  { // 사이클
+    const P=timedPace("bike"),fat=s8.maxBike>=80?0.98:s8.maxBike>=60?1:1.04;
+    if(P)items.push({k:"bike",n:"사이클 90km",m:90*P.mpk*0.9*fat,tg:r.bike,basis:`최근 ${P.n}회 평균 ${fmt(60/P.mpk,1)}km/h · 대회 강도·에어로 +10%${fat>1?" · 장거리 부족 감안":fat<1?" · 장거리 훈련 반영":""}`,timed:true});
+    else{const v=volF("bike");items.push({k:"bike",n:"사이클 90km",m:RACE26.bike*v.f,tg:r.bike,basis:`2026 대회 약 ${hm(RACE26.bike)} 기준 · ${volTxt("bike",v)}`});}
+  }
+  { // 달리기 (자전거 탄 뒤라 느려지는 만큼 더함)
+    const P=timedPace("run"),fat=s8.maxRun>=18?1.05:s8.maxRun>=15?1.08:s8.maxRun>=10?1.12:1.18;
+    if(P)items.push({k:"run",n:"달리기 21.1km",m:21.1*P.mpk*0.93*fat,tg:r.run,basis:`최근 ${P.n}회 평균 km당 ${mmss(P.mpk)} · 대회 강도 반영 · 바이크 후 피로 +${Math.round((fat-1)*100)}% (최근 최장 ${fmt(s8.maxRun,1)}km)`,timed:true});
+    else{const v=volF("run");items.push({k:"run",n:"달리기 21.1km",m:RACE26.run*v.f,tg:r.run,basis:`2026 대회 약 ${hm(RACE26.run)} 기준 · ${volTxt("run",v)}`});}
+  }
+  items.push({k:"t",n:"바꿈터 T1+T2",m:8,tg:r.t,basis:"2026 약 10분 · 리허설로 줄일 수 있어요"});
+  items.forEach(i=>{i.m=Math.round(i.m);i.gap=i.m-i.tg});
+  const total=sum(items.map(i=>i.m)),target=r.swim+r.t+r.bike+r.run;
+  const worst=items.filter(i=>i.k!=="t").sort((a,b)=>b.gap-a.gap)[0];
+  return {items,total,target,gap:total-target,worst,timedN:items.filter(i=>i.timed).length};
+}
+const PRED_HOW={swim:"주 3회 중 1회는 1,900m 연속 수영, 100m 인터벌로 페이스 올리기",bike:"주말 야외 장거리 라이딩 늘리기, 평일 로라 스윗스팟 2×20분",run:"주 1회 장거리 런을 18km까지 늘리고, 바이크 직후 3~5km 브릭 런",t:"슈트 벗기·헬멧·신발 바꾸기 리허설"};
+function renderPredict(){
+  const el=$("#predict");if(!el)return;const P=predictRace();
+  const col={swim:"var(--swim)",bike:"var(--bike)",run:"var(--run)",t:"var(--muted)"};
+  el.innerHTML=`<div class="pr-head"><div><p class="eyebrow">지금 실력으로 뛰면</p><div class="pr-total num">${hm(P.total)}</div></div>
+    <div class="pr-vs"><span>목표 <b class="num">${hm(P.target)}</b></span><span class="chip ${P.gap<=0?'good':P.gap<=15?'warn':'bad'}">${P.gap<=0?`목표보다 ${-P.gap}분 빠름`:`목표까지 ${P.gap}분 줄이기`}</span></div></div>
+    <div class="pr-rows">${P.items.map(i=>`<div class="pr-row"><span class="dot" style="background:${col[i.k]}"></span><div class="pr-n"><b>${i.n}</b><small>${esc(i.basis)}</small></div><div class="pr-v num">${hm(i.m)}<small>목표 ${hm(i.tg)}</small></div><div class="pr-g num" style="color:${i.gap<=0?'var(--good)':'var(--bad,#C2410C)'}">${i.gap<=0?(i.gap===0?'±0':i.gap+'분'):'+'+i.gap+'분'}</div></div>`).join("")}</div>
+    ${P.worst&&P.worst.gap>0?`<p class="pr-tip"><b>가장 많이 줄일 곳: ${P.worst.n.split(" ")[0]} (${P.worst.gap}분)</b><br>${esc(PRED_HOW[P.worst.k])}</p>`:""}
+    <p class="muted" style="font-size:12.5px;margin:8px 0 0">${P.timedN<3?"운동 기록에 <b>운동 시간</b>을 함께 남기면(음성: \"달리기 10킬로 55분\") 최근 페이스로 계산해서 훨씬 정확해져요. 지금은 시간이 없는 종목을 2026 대회 기록과 최근 훈련량으로 추정했어요.":"최근 8주 기록의 평균 페이스로 계산했어요. 날씨·코스에 따라 달라질 수 있어요."}</p>`;
 }
 
 function renderRaceList(){
@@ -1088,25 +1277,65 @@ function poolOpen(d){const p=goals.pool||{};return !(p.closedDow||[]).includes(d
 function openDays(a,b){let n=0;for(let d=new Date(a);d<=b;d=addDays(d,1)) if(poolOpen(d)) n++;return n}
 const openPerWeek=()=>Math.max(1,7-((goals.pool||{}).closedDow||[]).length);
 function nextOpenDay(from,limit=60){for(let i=0;i<limit;i++){const d=addDays(from,i);if(poolOpen(d))return d}return null}
+/* ===== 시즌 훈련 단계: 대회 날짜에서 거꾸로 자동 계산 ===== */
+const SEASON_START="2026-12-07";   // 이 주부터 주간 미션에 반영 (지난 주 미션·배지는 그대로)
+const PHASE_TIP={
+  base:"편한 강도(Z2)로 꾸준히 쌓기 · 런 주 3회, 로라 Z2, 수영 2km 연속, 웨이트 주 2회",
+  build:"강도 올리기 · 템포 런, 스윗스팟 라이딩, 1,900m 연속 수영, 격주 브릭",
+  peak:"레이스 거리 가까이 · 18km 이상 런, 야외 90km 라이딩, 레이스 페이스 브릭, 오픈워터",
+  taper:"훈련량은 줄이고 짧은 레이스 페이스 자극만 · 잠과 탄수화물 챙기기",
+  race:"짧고 가볍게 · 장비 점검, 바꿈 리허설, 레이스 전날 휴식",
+  post:"대회 후 회복 · 가볍게 움직이며 몸 상태 점검",
+  rec:"훈련량 30% 줄이고 잠·영양·스트레칭으로 몸을 회복해요"};
+function seasonOf(day){
+  const r=goals.race;if(!r||!r.date)return null;
+  const rw=weekStart(parseYmd(r.date)),wb=Math.round((rw-weekStart(day))/(7*864e5));
+  let ph=null;
+  if(wb<0){if(wb>=-2)ph={k:"post",n:"대회 후 회복",f:0.6}}
+  else if(wb===0)ph={k:"race",n:"레이스 주간",f:0.45};
+  else if(wb<=2)ph={k:"taper",n:"테이퍼",f:wb===2?0.8:0.6};
+  else if(wb<=6)ph={k:"peak",n:"최고점",f:1.15};
+  else if(wb<=16)ph={k:"build",n:"강화기",f:1.05};
+  else ph={k:"base",n:"기초기",f:0.95};
+  if(!ph)return null;
+  ph.tip=PHASE_TIP[ph.k];
+  if((ph.k==="build"||ph.k==="base")&&wb%4===3){ph={...ph,rec:true,n:ph.n+" · 회복 주간",f:0.7,tip:PHASE_TIP.rec}}
+  return {...ph,wb};
+}
+const seasonFor=mon=>ymd(mon)>=SEASON_START?seasonOf(mon):null;
+/* 오늘부터 대회까지 단계별 기간 */
+function seasonPlan(){
+  const r=goals.race;if(!r||!r.date)return [];
+  const end=parseYmd(r.date),out=[];let d=weekStart(today());
+  while(d<=end){const S=seasonOf(d);if(!S)break;const last=out[out.length-1];
+    if(last&&last.k===S.k){last.to=addDays(d,6);if(S.rec)last.rec.push(new Date(d))}
+    else out.push({k:S.k,n:S.n.replace(" · 회복 주간",""),from:new Date(d),to:addDays(d,6),rec:S.rec?[new Date(d)]:[],tip:PHASE_TIP[S.k]});
+    d=addDays(d,7);}
+  if(out.length){out[out.length-1].to=end}
+  return out;
+}
 function weekMissions(D,mon){
   const prev=sumRange(D,addDays(mon,-28),addDays(mon,-1)), cur=sumRange(D,mon,addDays(mon,6)), g=goals.weekly;
   const opw=openPerWeek(), openCur=openDays(mon,addDays(mon,6)), openPrev=openDays(addDays(mon,-28),addDays(mon,-1));
+  const S=seasonFor(mon), f=S?S.f:1, light=f<0.85;   // 시즌 단계만큼 목표를 올리거나 줄임
   const list=MS_KEYS.map(m=>{
     if(m.k==="swim"){
       if(!openCur) return {...m,skip:true,target:0,val:cur.swim,done:false,avg:0,goal:0};
-      const sc=openCur/opw, avg=prev.swim/Math.max(.5,openPrev/opw), goal=(g.swimKm||m.floor)*sc, fl=Math.max(.5,m.floor*sc);
+      const sc=openCur/opw, avg=prev.swim/Math.max(.5,openPrev/opw), goal=(g.swimKm||m.floor)*sc*f, fl=Math.max(.5,m.floor*sc*Math.min(1,f));
       let t=avg*sc<goal?Math.min(goal,Math.max(fl,avg*sc*1.1)):Math.min(goal*1.5,avg*sc*1.05);
+      if(light)t=Math.min(t,goal);
       t=Math.max(.5,roundTo(t,.5));
       return {...m,target:t,val:cur.swim,done:cur.swim>=t-1e-9,avg,goal:roundTo(goal,.5),beyond:avg>=(g.swimKm||m.floor),openCur,partial:openCur<opw};
     }
-    const avg=prev[m.k]/4, goal=g[m.k+"Km"]||m.floor;
-    let t=avg<goal?Math.min(goal,Math.max(m.floor,avg*1.1)):Math.min(goal*1.5,avg*1.05);
+    const avg=prev[m.k]/4, goal=(g[m.k+"Km"]||m.floor)*f, fl=m.floor*Math.min(1,f);
+    let t=avg<goal?Math.min(goal,Math.max(fl,avg*1.1)):Math.min(goal*1.5,avg*1.05);
+    if(light)t=Math.min(t,goal);
     t=Math.max(m.step,roundTo(t,m.step));
     return {...m,target:t,val:cur[m.k],done:cur[m.k]>=t-1e-9,avg,goal,beyond:avg>=goal};
   });
-  const wn=g.weightN||2; list.push({k:"weight",n:"웨이트",u:"회",col:"var(--weight)",target:wn,val:cur.weight,done:cur.weight>=wn,avg:prev.weight/4,goal:wn});
+  const wn=light&&f<0.7?1:(g.weightN||2); list.push({k:"weight",n:"웨이트",u:"회",col:"var(--weight)",target:wn,val:cur.weight,done:cur.weight>=wn,avg:prev.weight/4,goal:wn});
   const act=list.filter(x=>!x.skip), nDone=act.filter(x=>x.done).length, total=act.length;
-  return {mon,list,nDone,total,ok:nDone>=total-1,all:nDone===total,xp:nDone*10+(nDone===total?20:0)};
+  return {mon,list,nDone,total,ok:nDone>=total-1,all:nDone===total,xp:nDone*10+(nDone===total?20:0),season:S};
 }
 function missionHistory(D){
   const out=[], cur=weekStart(today());
@@ -1335,7 +1564,8 @@ function renderMissions(){
     <div class="lv-stats"><div><b class="num">${st.wk}</b><span>주 연속 미션</span></div><div><b class="num">${st.day}</b><span>일 연속 미션</span></div><div><b class="num">${st.best}</b><span>최장 연속(주)</span></div></div>
     <p class="muted" style="font-size:12px;margin-top:8px">운동 미션 1개 10점 · 올클리어 보너스 20점 · 휴식·영양 등 관리 미션 5점 · 한 주 미션 중 1개만 빼고 달성하면 연속 유지</p>`;
   const e=addDays(wk.mon,6);
-  $("#wkMsRange").textContent=`${md(wk.mon)}(월) ~ ${md(e)}(일) · ${wk.nDone}/${wk.total} 달성`;
+  $("#wkMsRange").textContent=`${md(wk.mon)}(월) ~ ${md(e)}(일) · ${wk.nDone}/${wk.total} 달성${wk.season?` · ${wk.season.n}`:""}`;
+  {const S=wk.season||seasonOf(today()),el=$("#seasonNote");if(el)el.innerHTML=S?`<b>${esc(S.n)}</b> · ${S.wb>0?`대회까지 ${S.wb}주`:S.wb===0?"이번 주 대회!":"대회 끝"} · ${esc(S.tip)}${wk.season&&wk.season.f!==1?` <span class="muted">(주간 목표 ${wk.season.f>1?"+":""}${Math.round((wk.season.f-1)*100)}% 적용)</span>`:""}`:"";if(el)el.hidden=!S}
   $("#weekMissions").innerHTML=wk.list.map(x=>{
     if(x.skip){const no=nextOpenDay(addDays(wk.mon,7));return `<div class="ms rest"><div class="ms-h"><span class="dot" style="background:${x.col}"></span><h3>수영 쉬는 주</h3><span class="chip done">휴장</span></div>
       <p class="ms-goal">수영장 휴장 기간이에요</p><p class="muted ms-why">대신 밴드 당기기 15분 × 2회, 바꿈터(T1) 연습 1회로 감각 유지${no?` · 수영 재개 ${md(no)}(${DOW_KO[no.getDay()]})`:''}. 이 미션은 점수 계산에서 빠져요.</p></div>`}
@@ -1382,8 +1612,8 @@ function renderReport(){
   const up=diffs.filter(x=>x.d>0.05).sort((a,b)=>b.d-a.d)[0], dn=diffs.filter(x=>x.d<-0.05).sort((a,b)=>a.d-b.d)[0];
   $("#repSum").textContent=(up?`지난달보다 ${up.ga} ${fmt(up.d,1)}km 늘었어요.`:"")+(dn?` ${up?dn.nn:"지난달보다 "+dn.ga} ${fmt(-dn.d,1)}km 줄었어요${isNow?' (아직 진행 중)':''}.`:"")+(!up&&!dn?"지난달과 비슷해요.":"")+(daily?"":" 일별 기록이 없는 달이라 거리만 보여요.");
 }
-function renderLogsDependent(){renderSeason();if($("#gAuto"))syncAutoReal();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport()}
-function renderAll(){renderStrip();renderLogsDependent();renderRace();renderRaceList();renderGallery()}
+function renderLogsDependent(){renderSeason();if($("#gAuto"))syncAutoReal();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport();renderPredict();renderYearEnd()}
+function renderAll(){renderStrip();renderLogsDependent();renderRace();renderPredict();renderRaceList();renderGallery()}
 
 /* ===== 시트 (입력 창) ===== */
 const FORMS=["#logForm","#raceForm","#photoForm","#photoView"];
@@ -1589,7 +1819,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261204-111925";
+const APP_VERSION="20261204-113225";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -1649,7 +1879,7 @@ setTimeout(checkUpdate,3000);
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
 const P=$("#vPanel"),ST=$("#vState"),HE=$("#vHeard"),SAY=$("#vSay"),ACT=$("#vActs");
 let rec=null,listening=false,pendingSave=null,lastVoiceId=null,expectYes=false;
-const HELP=["이번 달 달리기 얼마나 했어?","지난달이랑 비교해 줘","작년 이맘때랑 비교하면?","올해 가장 길게 달린 거리는?","이번 달 수영 몇 번 했어?","가장 가능성 높은 배지는?","지금 부족한 부분이 뭐야?","마지막으로 수영한 게 언제야?","최근 운동량 괜찮아?","무슨 요일에 운동 많이 해?","오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘","목소리 바꿔 줘"];
+const HELP=["올해 결산 알려줘","지금 실력이면 대회 몇 시간에 들어와?","지금 무슨 훈련 단계야?","이번 달 달리기 얼마나 했어?","지난달이랑 비교해 줘","작년 이맘때랑 비교하면?","올해 가장 길게 달린 거리는?","이번 달 수영 몇 번 했어?","가장 가능성 높은 배지는?","지금 부족한 부분이 뭐야?","마지막으로 수영한 게 언제야?","최근 운동량 괜찮아?","무슨 요일에 운동 많이 해?","오늘 달리기 10킬로 기록해 줘","어제 수영 1500미터 하고 웨이트 했어","자전거 40킬로 탔어 1시간 30분","오늘 미션 뭐야?","이번 주 얼마나 했어?","현실 목표 어떻게 돼?","대회 며칠 남았어?","방금 기록 취소해 줘","목소리 바꿔 줘"];
 
 /* ---------- 말하기 ---------- */
 /* 목소리 설정 (이 기기에만 저장) */
@@ -2085,12 +2315,25 @@ function ansPain(p){const t=today();p=p||{a:addDays(t,-27),b:t,label:"최근 4�
 function ansGoalRate(){const Y=YEAR(),mt=monthTotals(Y);
   return "올해 연 목표 달성률이에요. "+["run","bike","swim"].map(k=>`${SPK[k].n} ${Math.round(sum(mt[k])/(goals.annual[k]||1)*100)}% (${fmt(sum(mt[k]),0)}/${goals.annual[k].toLocaleString()}km)`).join(", ")+"."}
 
+function ansPredict(){const P=predictRace();
+  return `지금 실력이면 ${goals.race.name} 예상 기록은 ${hm(P.total)}이에요. 목표 ${hm(P.target)}${P.gap<=0?`보다 ${-P.gap}분 빨라요.`:`까지 ${P.gap}분 줄여야 해요.`}\n`+P.items.filter(i=>i.k!=="t").map(i=>`${i.n.split(" ")[0]} ${hm(i.m)} (${i.gap>0?"+"+i.gap:i.gap}분)`).join(", ")+"."+(P.worst&&P.worst.gap>0?`\n가장 많이 줄일 곳은 ${P.worst.n.split(" ")[0]}예요. ${PRED_HOW[P.worst.k]}.`:"")}
+function ansSeason(q){const S=seasonOf(today());if(!S)return "대회 날짜가 없어서 훈련 단계를 계산할 수 없어요.";
+  const plan=seasonPlan(),nx=plan[1];const sh=d=>`${d.getMonth()+1}월 ${d.getDate()}일`;
+  const want=[["taper",/테이퍼/],["peak",/최고점|피크/],["build",/강화/],["race",/레이스\s*주간/],["base",/기초/]].find(([k,re])=>re.test(q||""));
+  if(want){const ph=plan.find(p=>p.k===want[0]);if(ph&&ph.k!==S.k)return `${josa(ph.n,"은","는")} ${sh(ph.from)}부터 ${sh(ph.to)}까지예요. ${ph.tip}.`}
+  return `지금은 ${josa(S.n,"이에요","예요")}. 대회까지 ${S.wb}주 남았어요.\n${S.tip}.${nx?`\n다음 단계는 ${sh(nx.from)}부터 ${josa(nx.n,"이에요","예요")}.`:""}`}
+function ansYearEnd(){const t=today(),Y=t.getMonth()===0?t.getFullYear()-1:t.getFullYear(),o=yearStats(Y);
+  const pc=k=>{const v=yePct(o[k],o.prev[k]);return v==null?"":` (${v>=0?"+":""}${v}%)`};
+  return `${Y}년${o.partial?` ${o.asOf}`:""} 결산이에요.\n달리기 ${Math.round(o.run).toLocaleString()}km${pc("run")}, 사이클 ${Math.round(o.bike).toLocaleString()}km${pc("bike")}, 수영 ${fmt(o.swim,1)}km${pc("swim")}.`+(o.daily?`\n운동한 날 ${o.days}일, 가장 길게 달린 날 ${fmt(o.maxRun.v,1)}km, 최장 연속 운동 ${o.streak}일.`:"")+`\n새로 받은 배지는 ${o.badges.length}개예요.`}
 /* 질문 이해: 먼저 특정 주제, 아니면 종목·기간으로 통계 */
 function ask(s){
   const ks=sportsIn(s),p=periodOf(s);
   if(/배지|뱃지|메달/.test(s)){
     if(/받은|몇\s*개|모은|지금까지|획득한|땄|최근/.test(s)&&!/가능|확률|가까|곧|다음|남은|얼마나|쉬운|빨리/.test(s))return ansBadgeGot();
     return ansBadgeNext(s);}
+  if(/결산|올해\s*정리|한\s*해\s*정리|연말\s*(리포트|정리)|올\s*한\s*해/.test(s))return ansYearEnd();
+  if(/예상\s*(기록|시간)|몇\s*시간에|완주\s*(시간|기록)|지금\s*실력|대회.*(몇\s*시간|기록\s*나올)/.test(s))return ansPredict();
+  if(/훈련\s*단계|시즌|테이퍼|무슨\s*기간|어떤\s*기간|(지금|요즘).*(단계|시기)|회복\s*주간|기초기|강화기/.test(s))return ansSeason(s);
   if(/도전\s*미션|도전/.test(s))return ansChallenge();
   if(/(주간|이번\s*주|금주)\s*미션|미션\s*(현황|진행|몇\s*개|다\s*했)/.test(s))return ansWeekMission();
   if(/오늘.*미션|미션.*(뭐|알려|있어)|오늘.*(뭐|뭘|무슨).*(해|하지|운동)|뭐\s*하지|뭐하지|뭘\s*해야/.test(s))return ansMission();
