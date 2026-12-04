@@ -895,10 +895,19 @@ function renderYears(){
 
 /* 사진: 연도별로 묶어 최신 연도부터, 연도 안에서는 최신 날짜부터 */
 let galYear="all";
+/* 사진 연도: 설명에 연도가 적혀 있으면(예: "2018년 통영", "18년 통영") 그 연도, 없으면 사진 날짜 */
+function capYear(c){
+  c=c||"";const nowY=new Date().getFullYear();let m=c.match(/(?:^|\D)((?:19|20)\d{2})(?=\D|$)/);
+  if(m&&+m[1]<=nowY+1)return m[1];
+  m=c.match(/(?:^|[^\d])(\d{2})\s*년/);if(m){const y=2000+ +m[1];return String(y<=nowY?y:y-100)}
+  return null;
+}
+const photoYear=p=>capYear(p.caption)||(p.date||p.createdAt||"").slice(0,4)||"날짜 없음";
 function renderGallery(){
-  const fig=p=>`<figure role="button" tabindex="0" data-photo="${esc(p.id)}"><img src="${p.data}" alt="${esc(p.caption||'대회 사진')}" loading="lazy"><figcaption>${esc(p.caption||'')}${p.date?`<small>${esc(p.date.replace(/-/g,'.'))}</small>`:''}</figcaption></figure>`;
+  const fig=p=>{const cy=capYear(p.caption),showD=p.date&&(!cy||p.date.slice(0,4)===cy);
+    return `<figure role="button" tabindex="0" data-photo="${esc(p.id)}"><img src="${p.data}" alt="${esc(p.caption||'대회 사진')}" loading="lazy"><figcaption>${esc(p.caption||'')}${showD?`<small>${esc(p.date.replace(/-/g,'.'))}</small>`:''}</figcaption></figure>`};
   const groups={};
-  for(const p of photos){const y=(p.date||p.createdAt||"").slice(0,4)||"날짜 없음";(groups[y]=groups[y]||[]).push(p)}
+  for(const p of photos){const y=photoYear(p);(groups[y]=groups[y]||[]).push(p)}
   const years=Object.keys(groups).sort((a,b)=>b.localeCompare(a));
   for(const y of years) groups[y].sort((a,b)=>(b.date||"").localeCompare(a.date||"")||(b.createdAt||"").localeCompare(a.createdAt||""));
   if(galYear!=="all"&&galYear!=="base"&&!groups[galYear]) galYear="all";
@@ -1580,7 +1589,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261204-111259";
+const APP_VERSION="20261204-111925";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -2052,7 +2061,7 @@ function ansRaces(s){
   if(/다음|예정|앞으로|남은/.test(s)&&fut.length)return `예정된 대회는 ${fut.length}개예요. `+fut.slice(0,3).map(r=>`${r.name} ${r.date.slice(0,4)}년 ${MDK(ymdD(r.date))}`).join(", ")+"이에요.";
   return `기록된 대회는 ${L.length}개예요 (지난 대회 ${past.length}개).\n최근 대회는 `+past.slice(0,3).map(r=>`${r.name}(${r.date.replace(/-/g,".")})${r.result?` 기록 ${r.result}`:""}`).join(", ")+"이에요.";
 }
-function ansPhotos(){const n=photos.length+BASE_PHOTOS.length,by={};photos.forEach(p=>{const y=(p.date||"").slice(0,4)||"날짜 없음";by[y]=(by[y]||0)+1});
+function ansPhotos(){const n=photos.length+BASE_PHOTOS.length,by={};photos.forEach(p=>{const y=photoYear(p);by[y]=(by[y]||0)+1});
   return `사진은 모두 ${n}장이에요.${Object.keys(by).length?" "+Object.keys(by).sort().reverse().map(y=>`${y}${/\d/.test(y)?"년":""} ${by[y]}장`).join(", ")+"이에요.":""}`}
 function ansPool(){const t=today(),p=goals.pool||{};const no=nextOpenDay(t);
   const dows=(p.closedDow||[]).map(d=>DOW_KO[d]+"요일").join("·"),mons=(p.closedMonths||[]).map(m=>m+"월").join("·");
