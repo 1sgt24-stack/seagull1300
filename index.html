@@ -670,7 +670,7 @@ select{appearance:auto}
 
     <form id="photoForm" autocomplete="off" hidden>
       <div class="fields">
-        <label for="pFile" class="span2">사진 (여러 장 선택 가능, 최대 20장)<input type="file" id="pFile" accept="image/*" multiple></label>
+        <label for="pFile" class="span2">사진 (여러 장 선택 가능, 최대 20장)<input type="file" id="pFile" accept="image/*,.heic,.heif" multiple></label>
         <label for="pCap" class="span2">설명 (고른 사진 모두에 붙어요)<input type="text" id="pCap" placeholder="예) 2027 고성 70.3"></label>
         <label for="pDate" class="span2">날짜 (사진에 촬영 날짜가 있으면 그 날짜로 자동 정리돼요)<input type="date" id="pDate"></label>
       </div>
@@ -1738,6 +1738,16 @@ async function shrink(file){
     throw new Error("too_big");
   } finally { URL.revokeObjectURL(url); }
 }
+/* 아이폰·갤럭시 '고효율(HEIC)' 사진은 크롬이 바로 못 열어서 JPEG로 바꾼 뒤 줄임 */
+const isHeic=f=>/hei[cf]/i.test(f.type||"")||/\.(heic|heif)$/i.test(f.name||"");
+async function heicToJpeg(f){
+  if(!window.heic2any)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("heic_lib"));document.head.appendChild(sc)});
+  const out=await window.heic2any({blob:f,toType:"image/jpeg",quality:.9});return Array.isArray(out)?out[0]:out;
+}
+async function prepPhoto(f){
+  try{return await shrink(f)}
+  catch(e){ if(isHeic(f)) return await shrink(await heicToJpeg(f)); throw e; }
+}
 /* 여러 장 선택: 고를 때마다 목록에 더해지고, 미리보기에서 빼고 싶은 사진은 × 로 제외 */
 let pending=[], preparing=0;
 const MAX_PHOTOS=20;
@@ -1752,9 +1762,10 @@ $("#pFile").addEventListener("change",async()=>{
   const room=MAX_PHOTOS-pending.length;
   if(room<=0){$("#pStatus").textContent=`한 번에 ${MAX_PHOTOS}장까지 올릴 수 있어요.`;return}
   const skipped=Math.max(0,files.length-room); files=files.slice(0,room);
-  let failed=0; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
-  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await shrink(f),date:dt})}catch(err){failed++} preparing--; renderPending(); }
-  $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
+  let failed=0,heicFail=0,bigFail=0; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
+  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f))heicFail++;else if(err&&err.message==="too_big")bigFail++;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
+  const why=heicFail?` (고효율 HEIC 사진이에요. 카메라 설정에서 '고효율 사진'을 끄거나 갤러리에서 JPG로 저장해 다시 골라 주세요)`:bigFail?" (사진이 너무 커요)":failed?" (이 형식은 열 수 없어요. JPG·PNG 사진으로 골라 주세요)":"";
+  $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요${why}`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
 });
 $("#photoForm").addEventListener("submit",async e=>{
   e.preventDefault(); if(!needDb("#pStatus")) return;
@@ -1772,7 +1783,10 @@ $("#photoForm").addEventListener("submit",async e=>{
     toast(queued?`${total}장을 기기에 저장했어요 · 연결되면 자동으로 올라가요`:`사진 ${total}장을 올렸어요`);
   }catch(err){
     pending=pending.slice(done); renderPending();
-    $("#pStatus").textContent=`${done}장 올리고 ${pending.length}장은 못 올렸어요. 다시 눌러 주세요.`;
+    const code=(err&&(err.code||err.message))||"";
+    const why=/permission/.test(code)?"저장 권한이 없어요(Firebase 보안 규칙 확인 필요).":/resource-exhausted|quota/.test(code)?"Firebase 무료 사용량(저장 용량 또는 하루 한도)을 넘었어요.":/invalid-argument|too large|exceeds/i.test(code)?"사진 크기가 저장 한도를 넘었어요.":/unavailable|network/.test(code)?"인터넷 연결이 불안정해요.":(code?`오류: ${code}`:"");
+    console.warn("photo upload",err);
+    $("#pStatus").textContent=`${done}장 올리고 ${pending.length}장은 못 올렸어요. ${why} 다시 눌러 주세요.`;
   }finally{$("#pSave").disabled=false}
 });
 $("#pvSave").addEventListener("click",async e=>{const b=e.currentTarget; if(!fdb) return; b.disabled=true;
@@ -1819,7 +1833,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261204-113225";
+const APP_VERSION="20261204-115109";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
