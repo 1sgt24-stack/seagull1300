@@ -1722,21 +1722,32 @@ $("#goalForm").addEventListener("submit",async e=>{
   catch(err){$("#goalStatus").textContent="저장하지 못했습니다."} finally{$("#gSave").disabled=false}
 });
 
-/* 사진: 휴대폰 사진을 긴 변 1400px JPEG로 줄여 Firestore 문서(1MB 제한) 안에 저장 */
-async function shrink(file){
+/* 사진: 휴대폰 사진을 긴 변 1400px JPEG로 줄여 Firestore 문서(1MB 제한) 안에 저장
+   고해상도(50~200MP) 사진은 원본 크기로 열면 휴대폰 메모리가 부족하므로, 열 때부터 줄여서 읽음 */
+async function loadScaled(file,max){
+  let err1=null;
+  if(window.createImageBitmap){
+    try{
+      let bm=await createImageBitmap(file,{resizeWidth:max,resizeQuality:"high",imageOrientation:"from-image"});
+      if(bm.height>max){bm.close&&bm.close();bm=await createImageBitmap(file,{resizeHeight:max,resizeQuality:"high",imageOrientation:"from-image"})}
+      return bm;
+    }catch(e){err1=e}
+  }
   const url=URL.createObjectURL(file);
-  try{
-    const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=rej;i.src=url});
-    let max=1400;
-    for(let tries=0;tries<6;tries++){
-      const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight));
-      const c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);
-      c.getContext("2d").drawImage(img,0,0,c.width,c.height);
-      for(const q of [.82,.72,.62]){const d=c.toDataURL("image/jpeg",q); if(d.length<900000) return d;}
-      max=Math.round(max*.8);
-    }
-    throw new Error("too_big");
-  } finally { URL.revokeObjectURL(url); }
+  try{return await new Promise((res,rej)=>{const i=new Image();i.decoding="async";i.onload=()=>res(i);i.onerror=()=>rej(new Error("decode"+(err1?": "+(err1.message||err1.name):"")));i.src=url})}
+  finally{setTimeout(()=>URL.revokeObjectURL(url),60000)}
+}
+async function shrink(file){
+  let max=1400,last=null;
+  for(let tries=0;tries<6;tries++){
+    const img=await loadScaled(file,max);
+    const w=img.naturalWidth||img.width,h=img.naturalHeight||img.height,sc=Math.min(1,max/Math.max(w,h));
+    const c=document.createElement("canvas");c.width=Math.max(1,Math.round(w*sc));c.height=Math.max(1,Math.round(h*sc));
+    c.getContext("2d").drawImage(img,0,0,c.width,c.height);img.close&&img.close();
+    for(const q of [.82,.72,.62]){const d=c.toDataURL("image/jpeg",q); if(d.length>100&&d.length<900000) return d; last=d.length}
+    c.width=c.height=0;max=Math.round(max*.8);
+  }
+  throw new Error("too_big");
 }
 /* 아이폰·갤럭시 '고효율(HEIC)' 사진은 크롬이 바로 못 열어서 JPEG로 바꾼 뒤 줄임 */
 const isHeic=f=>/hei[cf]/i.test(f.type||"")||/\.(heic|heif)$/i.test(f.name||"");
@@ -1762,9 +1773,9 @@ $("#pFile").addEventListener("change",async()=>{
   const room=MAX_PHOTOS-pending.length;
   if(room<=0){$("#pStatus").textContent=`한 번에 ${MAX_PHOTOS}장까지 올릴 수 있어요.`;return}
   const skipped=Math.max(0,files.length-room); files=files.slice(0,room);
-  let failed=0,heicFail=0,bigFail=0; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
-  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f))heicFail++;else if(err&&err.message==="too_big")bigFail++;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
-  const why=heicFail?` (고효율 HEIC 사진이에요. 카메라 설정에서 '고효율 사진'을 끄거나 갤러리에서 JPG로 저장해 다시 골라 주세요)`:bigFail?" (사진이 너무 커요)":failed?" (이 형식은 열 수 없어요. JPG·PNG 사진으로 골라 주세요)":"";
+  let failed=0,heicFail=0,bigFail=0,lastInfo=""; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
+  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f))heicFail++;else if(err&&err.message==="too_big")bigFail++;lastInfo=`${f.type||"형식 모름"}, ${(f.size/1048576).toFixed(1)}MB${err&&err.message?", "+err.message:""}`;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
+  const why=heicFail?` (고효율 HEIC 사진이에요. 카메라 설정에서 '고효율 사진'을 끄거나 갤러리에서 JPG로 저장해 다시 골라 주세요)`:bigFail?" (사진이 너무 커요)":failed?` (사진을 열지 못했어요 · ${lastInfo})`:"";
   $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요${why}`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
 });
 $("#photoForm").addEventListener("submit",async e=>{
@@ -1833,7 +1844,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261204-115109";
+const APP_VERSION="20261205-151043";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
