@@ -1794,7 +1794,10 @@ $("#pFile").addEventListener("change",async()=>{
   if(room<=0){$("#pStatus").textContent=`한 번에 ${MAX_PHOTOS}장까지 올릴 수 있어요.`;return}
   const skipped=Math.max(0,files.length-room); files=files.slice(0,room);
   let failed=0,heicFail=0,bigFail=0,lastInfo=""; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
-  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f)||(err&&err.sn&&err.sn.kind==="heic"))heicFail++;else if(err&&err.message==="too_big")bigFail++;lastInfo=`${f.type||"형식 모름"}, ${(f.size/1048576).toFixed(1)}MB${err&&err.sn?`, 실제 ${err.sn.kind} ${err.sn.hex}`:""}${err&&err.message?", "+err.message.slice(0,40):""}`;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
+  for(const f0 of files){ let f=f0; try{
+      /* 휴대폰 갤러리 파일은 여러 번 나눠 읽으면 깨지는 경우가 있어, 한 번에 통째로 읽어 메모리에 복사한 뒤 사용 */
+      try{f=new File([await f0.arrayBuffer()],f0.name||"photo.jpg",{type:f0.type||"image/jpeg"})}catch(re){const er=new Error("read: "+(re.message||re.name));throw er}
+      const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f)||(err&&err.sn&&err.sn.kind==="heic"))heicFail++;else if(err&&err.message==="too_big")bigFail++;lastInfo=`${f.type||"형식 모름"}, ${(f.size/1048576).toFixed(1)}MB${err&&err.sn?`, 실제 ${err.sn.kind} ${err.sn.hex}`:""}${err&&err.message?", "+err.message.slice(0,40):""}`;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
   const why=heicFail?` (고효율 HEIC 사진이에요. 카메라 설정에서 '고효율 사진'을 끄거나 갤러리에서 JPG로 저장해 다시 골라 주세요)`:bigFail?" (사진이 너무 커요)":failed?` (사진을 열지 못했어요 · ${lastInfo})`:"";
   $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요${why}`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
 });
@@ -1864,7 +1867,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261205-151724";
+const APP_VERSION="20261205-153005";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
