@@ -1755,9 +1755,29 @@ async function heicToJpeg(f){
   if(!window.heic2any)await new Promise((res,rej)=>{const sc=document.createElement("script");sc.src="https://cdn.jsdelivr.net/npm/heic2any@0.0.4/dist/heic2any.min.js";sc.onload=res;sc.onerror=()=>rej(new Error("heic_lib"));document.head.appendChild(sc)});
   const out=await window.heic2any({blob:f,toType:"image/jpeg",quality:.9});return Array.isArray(out)?out[0]:out;
 }
+/* 파일 앞부분으로 실제 형식 확인 (이름은 .jpg인데 속은 HEIC인 경우가 있음) */
+async function sniff(f){
+  try{const b=new Uint8Array(await f.slice(0,32).arrayBuffer());const asc=String.fromCharCode(...b.slice(4,12));
+    const hex=[...b.slice(0,12)].map(x=>x.toString(16).padStart(2,"0")).join("");
+    let kind="?";if(b[0]===0xFF&&b[1]===0xD8)kind="jpeg";else if(b[0]===0x89&&b[1]===0x50)kind="png";else if(/^ftyp(hei|hev|mif|msf|avi)/.test(asc))kind=/avi/.test(asc)?"avif":"heic";else if(asc.startsWith("WEBP")||(b[0]===0x52&&b[1]===0x49))kind="webp";
+    return {kind,hex};}catch(e){return {kind:"?",hex:""}}
+}
+async function viaDataUrl(f,max){ // 다른 열기 방법: 파일을 통째로 읽어서 열기
+  const url=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=()=>rej(r.error);r.readAsDataURL(f)});
+  const img=await new Promise((res,rej)=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>rej(new Error("decode2"));i.src=url});
+  const sc=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");
+  c.width=Math.round(img.naturalWidth*sc);c.height=Math.round(img.naturalHeight*sc);c.getContext("2d").drawImage(img,0,0,c.width,c.height);
+  return c.toDataURL("image/jpeg",.8);
+}
 async function prepPhoto(f){
+  const sn=await sniff(f);
+  if(sn.kind==="heic"||isHeic(f)){try{return await shrink(await heicToJpeg(f))}catch(e){const er=new Error("heic");er.sn=sn;throw er}}
   try{return await shrink(f)}
-  catch(e){ if(isHeic(f)) return await shrink(await heicToJpeg(f)); throw e; }
+  catch(e){
+    try{const d=await viaDataUrl(f,1400);if(d.length<900000)return d}catch(e2){}
+    try{const j=await heicToJpeg(f);return await shrink(j)}catch(e3){}   // 혹시 HEIC 계열이면
+    e.sn=sn;throw e;
+  }
 }
 /* 여러 장 선택: 고를 때마다 목록에 더해지고, 미리보기에서 빼고 싶은 사진은 × 로 제외 */
 let pending=[], preparing=0;
@@ -1774,7 +1794,7 @@ $("#pFile").addEventListener("change",async()=>{
   if(room<=0){$("#pStatus").textContent=`한 번에 ${MAX_PHOTOS}장까지 올릴 수 있어요.`;return}
   const skipped=Math.max(0,files.length-room); files=files.slice(0,room);
   let failed=0,heicFail=0,bigFail=0,lastInfo=""; preparing+=files.length; renderPending(); $("#pStatus").textContent="사진 준비 중…";
-  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f))heicFail++;else if(err&&err.message==="too_big")bigFail++;lastInfo=`${f.type||"형식 모름"}, ${(f.size/1048576).toFixed(1)}MB${err&&err.message?", "+err.message:""}`;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
+  for(const f of files){ try{const dt=await exifDate(f);pending.push({data:await prepPhoto(f),date:dt})}catch(err){failed++;if(isHeic(f)||(err&&err.sn&&err.sn.kind==="heic"))heicFail++;else if(err&&err.message==="too_big")bigFail++;lastInfo=`${f.type||"형식 모름"}, ${(f.size/1048576).toFixed(1)}MB${err&&err.sn?`, 실제 ${err.sn.kind} ${err.sn.hex}`:""}${err&&err.message?", "+err.message.slice(0,40):""}`;console.warn("photo prep",f.name,f.type,err)} preparing--; renderPending(); }
   const why=heicFail?` (고효율 HEIC 사진이에요. 카메라 설정에서 '고효율 사진'을 끄거나 갤러리에서 JPG로 저장해 다시 골라 주세요)`:bigFail?" (사진이 너무 커요)":failed?` (사진을 열지 못했어요 · ${lastInfo})`:"";
   $("#pStatus").textContent=`${pending.length}장 선택됨`+(failed?` · ${failed}장은 열 수 없어 뺐어요${why}`:"")+(skipped?` · ${MAX_PHOTOS}장을 넘는 ${skipped}장은 뺐어요`:"");
 });
@@ -1844,7 +1864,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261205-151043";
+const APP_VERSION="20261205-151724";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
