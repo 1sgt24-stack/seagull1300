@@ -284,6 +284,42 @@ select{appearance:auto}
   .tab-add{justify-self:center;width:54px;height:54px;border-radius:50%;border:0;background:var(--accent);color:#fff;display:grid;place-items:center;margin-top:-22px;box-shadow:0 6px 16px rgba(232,96,28,.35);cursor:pointer}
   .tab-add svg{width:26px;height:26px}
 }
+
+/* ===== 탭 화면 ===== */
+.hero{display:none}
+main>section[data-tab]{display:none}
+body[data-view="home"] main>section[data-tab="home"],body[data-view="train"] main>section[data-tab="train"],body[data-view="analysis"] main>section[data-tab="analysis"],body[data-view="race"] main>section[data-tab="race"],body[data-view="settings"] main>section[data-tab="settings"]{display:block}
+main>section[data-tab]{padding-block:26px 34px}
+main>section[data-tab="home"]{padding-top:18px}
+.ms-h h3{word-break:keep-all;min-width:0}
+.nav a.link.on{color:var(--accent);background:color-mix(in srgb,var(--accent) 10%,transparent);font-weight:700}
+.nav-gear{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;color:var(--ink);margin-left:4px}
+.nav-gear.on{color:var(--accent);border-color:var(--accent)}
+@media (max-width:760px){.nav ul{display:none}.nav-gear{margin-left:auto}.conn{margin-left:auto}.conn+ul+.nav-gear{margin-left:8px}}
+.tabbar a.on{color:var(--accent);font-weight:700}
+.home-hello{margin:0 0 12px}.home-hello p{margin:0;font-size:13.5px}.home-hello h2{margin:2px 0 0;font-size:24px}
+.kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-bottom:14px}
+@media (max-width:760px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.kpi{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:12px 14px;color:var(--ink);text-decoration:none;display:block}
+.kpi span{display:block;font-size:12px;color:var(--muted)}
+.kpi b{font-family:var(--f-num);font-size:34px;font-weight:700;line-height:1.15}
+.kpi small{font-size:13px;color:var(--muted);margin-left:3px}
+.kpi small.bad{color:var(--bad)}.kpi small.good{color:var(--good)}
+.wk-bars{display:grid;gap:10px;margin-top:10px}
+.wk-bars .l{display:flex;justify-content:space-between;font-size:13.5px}
+.wk-bars .l b{font-family:var(--f-num);font-size:16px;font-weight:600}
+.wk-bars .t{height:8px;background:var(--surface-2);border-radius:99px;margin-top:4px;overflow:hidden}.wk-bars .t i{display:block;height:100%;border-radius:99px}
+.more{font-size:13px;color:var(--muted);text-decoration:none}.more:hover{color:var(--accent)}
+.hrec{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
+.hrec:last-child{border-bottom:0}.hrec span:last-child{color:var(--muted);white-space:nowrap}
+.pick2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pick{display:flex;flex-direction:column;align-items:flex-start;gap:6px;text-align:left;border:1px solid var(--line);background:var(--surface);color:var(--ink);border-radius:16px;padding:16px 14px;font:inherit;cursor:pointer}
+.pick svg{width:30px;height:30px;color:var(--sea)}.pick.on{border:2px solid var(--accent);background:color-mix(in srgb,var(--accent) 7%,var(--surface))}.pick.on svg{color:var(--accent)}
+.pick b{font-size:16px}.pick span{font-size:12.5px;color:var(--muted);line-height:1.5}
+.quick{margin-top:12px;background:var(--surface-2);border-radius:14px;padding:12px 14px;display:grid;gap:8px}.quick b{font-size:14px}.quick .muted{font-size:12px}
+.quick .chips{display:flex;flex-wrap:wrap;gap:6px}
+.quick .chips button{border:1px solid var(--line);background:var(--surface);color:var(--ink);font:inherit;font-size:13.5px;padding:8px 12px;border-radius:99px;cursor:pointer}
+@media (max-width:760px){.mic-fab{display:none!important}}
 .veil{position:fixed;inset:0;z-index:40;background:rgba(6,14,20,.5);display:flex;align-items:flex-end;justify-content:center}
 .sheet{background:var(--surface);color:var(--ink);width:100%;max-width:560px;max-height:92vh;overflow-y:auto;border-radius:18px 18px 0 0;
   padding:8px max(18px,env(safe-area-inset-right,0px)) calc(20px + env(safe-area-inset-bottom,0px)) max(18px,env(safe-area-inset-left,0px));display:grid;gap:12px}
@@ -400,19 +436,15 @@ select{appearance:auto}
 <body>
 <nav class="nav" aria-label="섹션">
   <div class="wrap">
-    <a class="brand" href="#top"><svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true"><path d="M1 9 C5 3 9 3 13 9 C17 3 21 3 25 9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/></svg><span>갈매기 1300</span></a>
+    <a class="brand" href="#home"><svg width="26" height="16" viewBox="0 0 26 16" aria-hidden="true"><path d="M1 9 C5 3 9 3 13 9 C17 3 21 3 25 9" fill="none" stroke="var(--accent)" stroke-width="2.6" stroke-linecap="round"/></svg><span>갈매기 1300</span></a>
     <span class="conn" id="conn"><i></i><b>연결 중</b></span>
     <ul>
-      <li><a class="link" href="#mission">미션</a></li>
-      <li><a class="link" href="#yearend">연말 결산</a></li>
-      <li><a class="link" href="#season">시즌 현황</a></li>
-      <li><a class="link" href="#gaps">부족한 부분</a></li>
-      <li><a class="link" href="#methods">채우는 방법</a></li>
-      <li><a class="link" href="#race">대회</a></li>
-      <li><a class="link" href="#log">기록</a></li>
-      <li><a class="link" href="#history">연혁·사진</a></li>
-      <li><a class="link" href="#goals">목표 설정</a></li>
+      <li><a class="link" href="#home" data-view-link="home">홈</a></li>
+      <li><a class="link" href="#train" data-view-link="train">훈련</a></li>
+      <li><a class="link" href="#analysis" data-view-link="analysis">분석</a></li>
+      <li><a class="link" href="#race" data-view-link="race">대회</a></li>
     </ul>
+    <a class="nav-gear" href="#settings" data-view-link="settings" aria-label="목표 설정"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></a>
   </div>
 </nav>
 
@@ -435,13 +467,26 @@ select{appearance:auto}
 </header>
 
 <main>
-<section id="mission"><div class="wrap">
+<section id="home" data-tab="home"><div class="wrap">
+  <div class="home-hello"><p class="muted" id="homeDate"></p><h2 id="homeHi">오늘은 이것만</h2></div>
+  <div class="kpis" id="homeKpis"></div>
+  <div class="today-card" id="todayMission"></div>
+  <div class="panel" style="margin-top:14px">
+    <div class="row-head"><h3>이번 주 진행</h3><a class="more" href="#train">미션 전체 ›</a></div>
+    <div class="wk-bars" id="homeWeek"></div>
+  </div>
+  <div class="panel" style="margin-top:14px">
+    <div class="row-head"><h3>최근 기록</h3><a class="more" href="#log">전체 ›</a></div>
+    <div id="homeRecent"></div>
+  </div>
+</div></section>
+
+<section id="mission" data-tab="train"><div class="wrap">
   <div class="sec-head">
-    <div><p class="eyebrow">Missions · 기록으로 자동 생성</p><h2>오늘의 미션</h2></div>
+    <div><p class="eyebrow">Training · 기록으로 자동 생성</p><h2>훈련</h2></div>
     <p class="muted">내 기록을 바탕으로 미션이 매주 자동으로 만들어져요. 달성하면 목표가 한 단계씩 올라가고, 경험치와 배지가 쌓입니다.</p>
   </div>
   <div class="ms-top">
-    <div class="today-card" id="todayMission"></div>
     <div class="level-card" id="levelCard"></div>
   </div>
   <div class="panel" style="margin-top:16px">
@@ -459,7 +504,7 @@ select{appearance:auto}
   </div>
 </div></section>
 
-<section id="yearend"><div class="wrap">
+<section id="yearend" data-tab="analysis"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow">Year in review</p><h2 id="yeTitle">연말 결산</h2></div>
     <p class="muted">한 해 동안 쌓은 거리와 최고 기록, 받은 배지를 한눈에 봐요. 이미지로 저장해서 공유할 수 있어요.</p>
@@ -468,7 +513,7 @@ select{appearance:auto}
   <div id="yeBody"></div>
 </div></section>
 
-<section id="season"><div class="wrap">
+<section id="season" data-tab="analysis"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow" id="seasonEyebrow">Season</p><h2>올해 얼마나 왔나</h2></div>
     <p class="muted">엑셀 기록(2026년 11월 6일까지)과 이 앱에 남긴 기록을 합산합니다. 검은 눈금은 "오늘까지 와 있어야 할 거리"입니다.</p>
@@ -504,7 +549,7 @@ select{appearance:auto}
   </div>
 </div></section>
 
-<section id="gaps"><div class="wrap">
+<section id="gaps" data-tab="analysis"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow" id="gapEyebrow">Diagnosis · 최근 4주</p><h2>부족한 부분</h2></div>
     <p class="muted" id="gapNote">최근 4주 기록과 설정한 주간 목표를 비교해 자동으로 진단합니다. 기록을 저장하면 바로 다시 계산돼요. 빨강은 지금 메워야 할 곳, 노랑은 관리가 필요한 곳, 초록은 잘 지키고 있는 습관입니다.</p>
@@ -512,7 +557,7 @@ select{appearance:auto}
   <div class="gaps" id="gapList"></div>
 </div></section>
 
-<section id="methods"><div class="wrap">
+<section id="methods" data-tab="analysis"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow">How to fill · 다음 7일</p><h2>채우는 방법</h2></div>
     <p class="muted">위 진단에 맞춰 다음 한 주에 할 일을 최근 기록 숫자로 계산했어요. 통증이 며칠 이어지면 강도를 낮추고 진료를 먼저 받으세요.</p>
@@ -536,7 +581,7 @@ select{appearance:auto}
   </div>
 </div></section>
 
-<section id="race"><div class="wrap">
+<section id="race" data-tab="race"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow">Race plan</p><h2>대회 목표</h2></div>
     <p class="muted" id="raceSub">수영 1.9km · 사이클 90km · 달리기 21.1km. 종목별로 나눈 목표 시간이며 "목표 설정"에서 바꿀 수 있어요.</p>
@@ -553,7 +598,7 @@ select{appearance:auto}
   </div>
 </div></section>
 
-<section id="log"><div class="wrap">
+<section id="log" data-tab="train"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow">Training log</p><h2>운동 기록</h2></div>
     <button class="btn" type="button" data-open="log">+ 오늘 기록하기</button>
@@ -565,7 +610,7 @@ select{appearance:auto}
   </div>
 </div></section>
 
-<section id="history"><div class="wrap">
+<section id="history" data-tab="race"><div class="wrap">
   <div class="sec-head">
     <div><p class="eyebrow">Since 2023</p><h2>갈매기 프로젝트 연혁</h2></div>
     <p class="muted">2023년 9월 "1300KM 한계에 도전"으로 시작한 기록입니다. 하루 최장 달리기는 2023년 10월의 52.14km.</p>
@@ -577,7 +622,7 @@ select{appearance:auto}
   <div id="gallery"></div>
 </div></section>
 
-<section id="goals"><div class="wrap">
+<section id="goals" data-tab="settings"><div class="wrap">
   <div class="sec-head"><div><p class="eyebrow">Settings</p><h2>목표 설정</h2></div><p class="muted">연간 목표, 주간 목표, 메인 대회 목표 시간을 바꾸면 홈 화면 전체에 바로 반영돼요.</p></div>
   <form id="goalForm" class="panel" autocomplete="off">
     <fieldset><legend>올해 목표 거리 (km)</legend><div class="fields f3">
@@ -623,12 +668,12 @@ select{appearance:auto}
 </main>
 <footer><div class="wrap">갈매기 1300 프로젝트 · 실외 GPS 기록만 인정 · 엑셀 기록 2023.09 ~ 2026.11.06 반영</div></footer>
 
-<nav class="tabbar" aria-label="빠른 이동">
-  <a href="#top"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-6 8 6v8H4z"/></svg>홈</a>
-  <a href="#mission"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/><circle cx="12" cy="12" r="1" fill="currentColor"/></svg>미션</a>
-  <button type="button" class="tab-add" data-open="log" aria-label="오늘 기록하기"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button>
-  <a href="#race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>대회</a>
-  <a href="#history"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="14" rx="2"/><circle cx="12" cy="13" r="3.5"/><path d="M8 6l1.5-2h5L16 6"/></svg>사진</a>
+<nav class="tabbar" aria-label="화면">
+  <a href="#home" data-view-link="home"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 11l8-6 8 6v8H4z"/></svg>홈</a>
+  <a href="#train" data-view-link="train"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="4"/></svg>훈련</a>
+  <button type="button" class="tab-add" id="addBtn" aria-label="기록하기 (길게 누르면 말로 기록)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M12 5v14M5 12h14"/></svg></button>
+  <a href="#analysis" data-view-link="analysis"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>분석</a>
+  <a href="#race" data-view-link="race"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 21V4M6 4h11l-2 4 2 4H6"/></svg>대회</a>
 </nav>
 
 <div class="veil" id="veil" hidden>
@@ -636,6 +681,14 @@ select{appearance:auto}
     <div class="grab"></div>
     <div class="sheet-head"><h3 id="sheetTitle"></h3><button type="button" class="x" id="sheetClose" aria-label="닫기">×</button></div>
 
+    <div id="addPick" hidden>
+      <div class="pick2">
+        <button type="button" class="pick on" data-pick="type"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4z"/><path d="M13 7l4 4"/></svg><b>직접 입력</b><span>종목별 거리·시간·메모를 칸에 적어요</span></button>
+        <button type="button" class="pick" data-pick="voice"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><b>말로 기록</b><span>"어제 달리기 9km 중앙공원"처럼 말해요</span></button>
+      </div>
+      <div class="quick" id="quickBox"><b>빠른 기록 · 최근에 한 운동</b><div class="chips" id="quickChips"></div><span class="muted">누르면 그 내용이 채워진 입력창이 열려요</span></div>
+      <p class="muted" style="text-align:center;font-size:13px;margin:4px 0 0">+ 버튼을 <b style="color:var(--ink)">길게 누르면</b> 바로 말로 기록이 시작돼요</p>
+    </div>
     <form id="logForm" autocomplete="off" hidden>
       <input type="hidden" id="fId">
       <div class="fields">
@@ -1612,16 +1665,85 @@ function renderReport(){
   const up=diffs.filter(x=>x.d>0.05).sort((a,b)=>b.d-a.d)[0], dn=diffs.filter(x=>x.d<-0.05).sort((a,b)=>a.d-b.d)[0];
   $("#repSum").textContent=(up?`지난달보다 ${up.ga} ${fmt(up.d,1)}km 늘었어요.`:"")+(dn?` ${up?dn.nn:"지난달보다 "+dn.ga} ${fmt(-dn.d,1)}km 줄었어요${isNow?' (아직 진행 중)':''}.`:"")+(!up&&!dn?"지난달과 비슷해요.":"")+(daily?"":" 일별 기록이 없는 달이라 거리만 보여요.");
 }
-function renderLogsDependent(){renderSeason();if($("#gAuto"))syncAutoReal();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport();renderPredict();renderYearEnd()}
+function renderLogsDependent(){renderSeason();if($("#gAuto"))syncAutoReal();renderChart();renderWeek();renderHeat();renderRecent();renderYears();renderCoach();renderMissions();renderReport();renderPredict();renderYearEnd();renderHome()}
+
+/* ===== 탭 화면 전환 ===== */
+const VIEW_OF={home:"home",top:"home",train:"train",mission:"train",log:"train",analysis:"analysis",yearend:"analysis",season:"analysis",gaps:"analysis",methods:"analysis",race:"race",history:"race",photos:"race",settings:"settings",goals:"settings"};
+const VIEWS=["home","train","analysis","race","settings"];
+let curView=null;
+function route(){
+  const h=decodeURIComponent((location.hash||"").slice(1));
+  const v=VIEW_OF[h]||(h?null:"home");
+  if(!v)return;   // 그 밖의 #(문단 안 이동)은 그대로 둠
+  const changed=v!==curView;curView=v;document.body.dataset.view=v;
+  document.querySelectorAll("[data-view-link]").forEach(a=>{const on=a.dataset.viewLink===v;a.classList.toggle("on",on);if(on)a.setAttribute("aria-current","page");else a.removeAttribute("aria-current")});
+  const el=!VIEWS.includes(h)&&h?document.getElementById(h):null;
+  if(el)setTimeout(()=>el.scrollIntoView({block:"start"}),30);else if(changed)scrollTo(0,0);
+}
+addEventListener("hashchange",route);
+document.addEventListener("click",e=>{const a=e.target.closest("[data-view-link]");if(a&&location.hash==="#"+a.dataset.viewLink){e.preventDefault();scrollTo({top:0,behavior:"smooth"})}});
+route();
+
+/* ===== 홈 대시보드 ===== */
+const KCOL={run:"var(--run)",bike:"var(--bike)",swim:"var(--swim)",weight:"var(--weight)"};
+const KIC={run:"🏃",bike:"🚴",swim:"🏊",weight:"🏋️"};
+function renderHome(){
+  if(!$("#homeKpis"))return;
+  const t=today(),D=dayTotals(),wk=weekMissions(D,weekStart(t)),r=goals.race||{};
+  const S=typeof seasonOf==="function"?seasonOf(t):null;
+  $("#homeDate").textContent=`${t.getMonth()+1}월 ${t.getDate()}일 ${"일월화수목금토"[t.getDay()]}요일${S?` · ${S.n}`:""}`;
+  const h=new Date().getHours();$("#homeHi").textContent=(h<11?"좋은 아침이에요":h<17?"좋은 오후예요":"오늘도 수고했어요")+", 오늘은 이것만";
+  const dd=r.date?Math.round((parseYmd(r.date)-t)/864e5):null;
+  let pr=null;try{pr=predictRace()}catch(e){}
+  const runY=sum(monthTotals(YEAR()).run);
+  $("#homeKpis").innerHTML=
+    `<a class="kpi" href="#train"><span>이번 주 미션</span><b>${wk.nDone}</b><small>/ ${wk.total}</small></a>`+
+    `<a class="kpi" href="#race"><span>${esc((r.name||"대회").replace(/아이언맨\s*/,""))}까지</span><b style="color:var(--accent)">${dd==null?"-":dd>=0?dd:"끝"}</b><small>${dd!=null&&dd>=0?"일":""}</small></a>`+
+    (pr?`<a class="kpi" href="#race"><span>예상 기록 · 목표 ${hm(pr.target)}</span><b>${hm(pr.total)}</b><small class="${pr.gap<=0?"good":"bad"}">${pr.gap<=0?"+"+(-pr.gap):"−"+pr.gap}분</small></a>`:`<a class="kpi" href="#race"><span>목표 기록</span><b>${hm((r.swim||0)+(r.t||0)+(r.bike||0)+(r.run||0))}</b></a>`)+
+    `<a class="kpi" href="#analysis"><span>올해 런</span><b>${Math.round(runY).toLocaleString()}</b><small>km</small></a>`;
+  $("#homeWeek").innerHTML=wk.list.filter(x=>!x.skip).map(x=>{const cnt=x.k==="weight",pct=Math.min(100,x.target?x.val/x.target*100:0);
+    return `<div><div class="l"><span>${KIC[x.k]||""} ${esc(x.n)}</span><b>${cnt?`${x.val} / ${x.target}회`:`${fmt(x.val,x.k==="swim"?1:0)} / ${fmt(x.target,x.k==="swim"?1:0)}km`}${x.done?" ✓":""}</b></div><div class="t"><i style="width:${pct}%;background:${KCOL[x.k]||"var(--accent)"}"></i></div></div>`}).join("")+
+    (wk.list.some(x=>x.skip)?`<p class="muted" style="margin:0;font-size:12.5px">수영장 휴장 주라 수영은 빠졌어요</p>`:"");
+  const L=allEntries().filter(e=>e.run||e.bike||e.swim||e.weight).sort((a,b)=>(b.date||"").localeCompare(a.date||"")||((b.createdAt||"")>(a.createdAt||"")?1:-1)).slice(0,3);
+  $("#homeRecent").innerHTML=L.map(e=>{const d=parseYmd(e.date),parts=[];if(e.run)parts.push(`달리기 ${fmt(e.run,1)}km`);if(e.bike)parts.push(`사이클 ${fmt(e.bike,1)}km`);if(e.swim)parts.push(`수영 ${Math.round(e.swim).toLocaleString()}m`);if(e.weight)parts.push("웨이트");
+    const tm=+e.time||0;return `<div class="hrec"${e.id?` data-log="${esc(e.id)}" role="button" tabindex="0"`:""}><span>${pad(d.getMonth()+1)}.${pad(d.getDate())} ${"일월화수목금토"[d.getDay()]} · ${parts.join(" · ")}</span><span>${tm?`${Math.floor(tm/60)}:${pad(tm%60)}`:""}</span></div>`}).join("")||`<p class="muted">아직 기록이 없어요. 가운데 + 버튼으로 첫 기록을 남겨 보세요.</p>`;
+}
+document.addEventListener("click",e=>{const r=e.target.closest(".hrec[data-log]");if(r&&logs.some(l=>l.id===r.dataset.log))openSheet("log",r.dataset.log)});
+
+/* ===== + 버튼: 짧게 = 선택 창, 길게 = 바로 말로 기록 ===== */
+function startVoice(){const m=$("#micFab");if(m)m.click()}
+(function(){
+  const b=$("#addBtn");if(!b)return;let tm=null,long=false;
+  const down=e=>{long=false;clearTimeout(tm);tm=setTimeout(()=>{long=true;try{navigator.vibrate&&navigator.vibrate(30)}catch(e){}startVoice()},550)};
+  const up=()=>clearTimeout(tm);
+  b.addEventListener("pointerdown",down);["pointerup","pointerleave","pointercancel"].forEach(ev=>b.addEventListener(ev,up));
+  b.addEventListener("contextmenu",e=>e.preventDefault());
+  b.addEventListener("click",e=>{if(long){long=false;return}openSheet("add")});
+})();
+document.addEventListener("click",e=>{const p=e.target.closest("[data-pick]");if(!p)return;
+  if(p.dataset.pick==="voice"){closeSheet();setTimeout(startVoice,120)}else openSheet("log")});
+/* 빠른 기록: 종목마다 가장 최근 기록 */
+function renderQuick(){
+  const L=allEntries().filter(e=>e.date).sort((a,b)=>b.date.localeCompare(a.date)),Q=[];
+  for(const k of ["run","bike","swim"]){const e=L.find(x=>(+x[k]||0)>0&&!["run","bike","swim"].some(o=>o!==k&&(+x[o]||0)>0));if(e)Q.push({k,v:+e[k],time:+e.time||0})}
+  if(L.some(x=>x.weight))Q.push({k:"weight"});
+  $("#quickBox").hidden=!Q.length;
+  $("#quickChips").innerHTML=Q.map((q,i)=>`<button type="button" data-quick="${i}">${KIC[q.k]} ${q.k==="weight"?"웨이트":q.k==="swim"?`수영 ${Math.round(q.v).toLocaleString()}m`:`${q.k==="run"?"달리기":"사이클"} ${fmt(q.v,1)}km`}</button>`).join("");
+  renderQuick.Q=Q;
+}
+document.addEventListener("click",e=>{const b=e.target.closest("[data-quick]");if(!b)return;const q=(renderQuick.Q||[])[+b.dataset.quick];if(!q)return;
+  openSheet("log");if(q.k==="weight")$("#fWeight").checked=true;else{$({run:"#fRun",bike:"#fBike",swim:"#fSwim"}[q.k]).value=q.v;if(q.time)$("#fTime").value=q.time}});
+
 function renderAll(){renderStrip();renderLogsDependent();renderRace();renderPredict();renderRaceList();renderGallery()}
 
 /* ===== 시트 (입력 창) ===== */
-const FORMS=["#logForm","#raceForm","#photoForm","#photoView"];
+const FORMS=["#logForm","#raceForm","#photoForm","#photoView","#addPick"];
 let lastFocus=null;
 function openSheet(kind,id){
   lastFocus=document.activeElement;
   FORMS.forEach(s=>$(s).hidden=true);
-  if(kind==="log"){
+  if(kind==="add"){$("#sheetTitle").textContent="오늘 기록하기";renderQuick();$("#addPick").hidden=false;}
+  else if(kind==="log"){
     const l=id?logs.find(x=>x.id===id):null;
     $("#sheetTitle").textContent=l?"기록 수정":"운동 기록하기";
     $("#fId").value=l?l.id:""; $("#fDate").value=l?l.date:ymd(today());
@@ -1867,7 +1989,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261205-153005";
+const APP_VERSION="20261205-174144";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
@@ -2442,7 +2564,7 @@ window.__voice={parseWorkout,parseDate,handle,norm};
       window.__vAuto=true;try{listen()}catch(e){}setTimeout(()=>window.__vAuto=false,3000);
       setTimeout(()=>{if(!listening&&!HE.textContent&&!SAY.textContent){ST.textContent="아래 버튼을 한 번 눌러 주세요";showMicBtn()}},1500);}
     else if(add){openSheet("log")}
-    else if(go){const el=document.getElementById(go);if(el)el.scrollIntoView({block:"start"})}
+    else if(go){location.hash=go==="mission"?"home":go}
   };
   if(document.readyState==="complete")setTimeout(start,400);else addEventListener("load",()=>setTimeout(start,400));
 })();
