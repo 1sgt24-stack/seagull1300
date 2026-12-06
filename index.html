@@ -393,6 +393,25 @@ main>section[data-tab="home"]{padding-top:18px}
 .tm-li{margin:0;padding-left:18px;display:grid;gap:4px;font-size:15px;position:relative;z-index:1}
 .tm-side{font-size:13px!important;border-top:1px dashed rgba(255,255,255,.25);padding-top:8px}
 .today-card .btn.done{background:#23845A}
+.brief{background:linear-gradient(160deg,#16324A 0%,#0F1E2B 70%);color:#F2F6F8;border-radius:var(--r);padding:18px 20px 16px;display:grid;gap:10px;position:relative;overflow:hidden;margin-bottom:14px}
+.brief::after{content:"";position:absolute;right:-30px;top:-30px;width:130px;height:130px;border-radius:50%;background:radial-gradient(circle,rgba(255,196,120,.45),rgba(232,96,28,0) 70%)}
+.brief>*{position:relative;z-index:1}
+.brief .b-top{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:13px;color:rgba(242,246,248,.7)}
+.brief .b-x{background:none;border:0;color:rgba(242,246,248,.7);font-size:20px;line-height:1;padding:4px 6px;cursor:pointer}
+.brief .b-h{font-family:var(--f-display);font-weight:400;font-size:clamp(26px,6.4vw,38px);line-height:1.12;margin:0;word-break:keep-all}
+.brief .b-h small{display:block;font-family:inherit;font-size:14px;color:rgba(242,246,248,.65);margin-bottom:4px;font-family:var(--f-body,inherit)}
+.brief ul{margin:0;padding:0;list-style:none;display:grid;gap:5px;font-size:14px;color:rgba(242,246,248,.88)}
+.brief ul li{display:flex;gap:8px}.brief ul li b{color:#FFC478;font-weight:600}
+.brief .b-act{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}
+.brief .b-act button{border:0;border-radius:999px;padding:10px 16px;font-size:14.5px;font-weight:600;cursor:pointer}
+.brief .b-play{background:var(--accent,#E8601C);color:#fff}
+.brief .b-rec{background:rgba(255,255,255,.12);color:#F2F6F8}
+.brief .b-say{font-size:13.5px;color:rgba(242,246,248,.8);background:rgba(255,255,255,.07);border-radius:12px;padding:10px 12px;margin:0}
+.brief.done{background:linear-gradient(160deg,#1E5A44 0%,#123A2C 75%)}
+.brief .wave{display:inline-flex;gap:3px;align-items:end;height:14px;margin-right:6px}.brief .wave i{width:3px;background:#FFC478;border-radius:2px;animation:bw 0.9s infinite ease-in-out}
+.brief .wave i:nth-child(2){animation-delay:.15s}.brief .wave i:nth-child(3){animation-delay:.3s}.brief .wave i:nth-child(4){animation-delay:.45s}
+@keyframes bw{0%,100%{height:4px}50%{height:14px}}
+.brief-again{background:none;border:0;color:var(--accent,#E8601C);font-size:12.5px;font-weight:600;cursor:pointer;padding:2px 4px}
 .gal-year{margin-bottom:22px}
 @media (max-width:860px){#gallery .gallery{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}#gallery figcaption{font-size:11.5px;padding:18px 7px 6px}}
 .gal-h{display:flex;align-items:baseline;gap:8px;margin:0 0 10px;font-size:22px;font-weight:700}
@@ -468,9 +487,10 @@ main>section[data-tab="home"]{padding-top:18px}
 
 <main>
 <section id="home" data-tab="home"><div class="wrap">
-  <div class="home-hello"><p class="muted" id="homeDate"></p><h2 id="homeHi">오늘은 이것만</h2></div>
-  <div class="kpis" id="homeKpis"></div>
+  <div class="home-hello"><p class="muted"><span id="homeDate"></span> <button type="button" class="brief-again" id="briefAgain" hidden>☀ 브리핑 다시 보기</button></p><h2 id="homeHi">오늘은 이것만</h2></div>
+  <div class="brief" id="brief" hidden></div>
   <div class="today-card" id="todayMission"></div>
+  <div class="kpis" id="homeKpis" style="margin-top:14px"></div>
   <div class="panel" style="margin-top:14px">
     <div class="row-head"><h3>이번 주 진행</h3><a class="more" href="#train">미션 전체 ›</a></div>
     <div class="wk-bars" id="homeWeek"></div>
@@ -661,6 +681,21 @@ main>section[data-tab="home"]{padding-top:18px}
     <fieldset><legend>수영장 휴장 (미션에서 수영을 빼요)</legend>
       <p class="muted" style="font-size:13px;margin:0 0 6px">쉬는 요일</p><div class="checks pool" id="poolDow"><label><input type="checkbox" value="1"> 월</label><label><input type="checkbox" value="2"> 화</label><label><input type="checkbox" value="3"> 수</label><label><input type="checkbox" value="4"> 목</label><label><input type="checkbox" value="5"> 금</label><label><input type="checkbox" value="6"> 토</label><label><input type="checkbox" value="0"> 일</label></div>
       <p class="muted" style="font-size:13px;margin:10px 0 6px">쉬는 달</p><div class="checks pool" id="poolMon"><label><input type="checkbox" value="1"> 1월</label><label><input type="checkbox" value="2"> 2월</label><label><input type="checkbox" value="3"> 3월</label><label><input type="checkbox" value="4"> 4월</label><label><input type="checkbox" value="5"> 5월</label><label><input type="checkbox" value="6"> 6월</label><label><input type="checkbox" value="7"> 7월</label><label><input type="checkbox" value="8"> 8월</label><label><input type="checkbox" value="9"> 9월</label><label><input type="checkbox" value="10"> 10월</label><label><input type="checkbox" value="11"> 11월</label><label><input type="checkbox" value="12"> 12월</label></div>
+    </fieldset>
+    <fieldset><legend>아침 브리핑</legend>
+      <p class="muted" style="font-size:12.5px;margin:0 0 8px">하루 처음 앱을 열 때 오늘 미션을 카드로 보여 줘요. 바꾸면 바로 적용돼요.</p>
+      <div class="checks" id="briefMode" role="radiogroup">
+        <label><input type="radio" name="briefMode" value="tap"> 눌러서 듣기</label>
+        <label><input type="radio" name="briefMode" value="auto"> 열면 바로 읽기 시도</label>
+        <label><input type="radio" name="briefMode" value="text"> 글자로만</label>
+        <label><input type="radio" name="briefMode" value="off"> 끄기</label>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:6px 0 8px">휴대폰은 화면을 누르기 전에는 소리를 막는 경우가 많아서, ‘바로 읽기’가 안 되면 듣기 버튼이 그대로 보여요. 목소리·속도는 음성 비서 설정을 같이 써요.</p>
+      <div class="checks" style="display:grid;gap:6px">
+        <label><input type="checkbox" id="briefRest"> 쉬는 날에도 보여 주기</label>
+        <label><input type="checkbox" id="briefPraise"> 이미 기록한 날은 칭찬 카드로 보여 주기</label>
+        <label><input type="checkbox" id="briefTip"> 시즌 한 줄 팁 같이 보여 주기</label>
+      </div>
     </fieldset>
     <div class="actions"><button class="btn" type="submit" id="gSave">목표 저장</button><span class="status" id="goalStatus" role="status"></span></div>
   </form>
@@ -1696,6 +1731,7 @@ function renderHome(){
   const dd=r.date?Math.round((parseYmd(r.date)-t)/864e5):null;
   let pr=null;try{pr=predictRace()}catch(e){}
   const runY=sum(monthTotals(YEAR()).run);
+  try{renderBrief()}catch(e){console.warn(e)}
   $("#homeKpis").innerHTML=
     `<a class="kpi" href="#train"><span>이번 주 미션</span><b>${wk.nDone}</b><small>/ ${wk.total}</small></a>`+
     `<a class="kpi" href="#race"><span>${esc((r.name||"대회").replace(/아이언맨\s*/,""))}까지</span><b style="color:var(--accent)">${dd==null?"-":dd>=0?dd:"끝"}</b><small>${dd!=null&&dd>=0?"일":""}</small></a>`+
@@ -1708,6 +1744,98 @@ function renderHome(){
   $("#homeRecent").innerHTML=L.map(e=>{const d=parseYmd(e.date),parts=[];if(e.run)parts.push(`달리기 ${fmt(e.run,1)}km`);if(e.bike)parts.push(`사이클 ${fmt(e.bike,1)}km`);if(e.swim)parts.push(`수영 ${Math.round(e.swim).toLocaleString()}m`);if(e.weight)parts.push("웨이트");
     const tm=+e.time||0;return `<div class="hrec"${e.id?` data-log="${esc(e.id)}" role="button" tabindex="0"`:""}><span>${pad(d.getMonth()+1)}.${pad(d.getDate())} ${"일월화수목금토"[d.getDay()]} · ${parts.join(" · ")}</span><span>${tm?`${Math.floor(tm/60)}:${pad(tm%60)}`:""}</span></div>`}).join("")||`<p class="muted">아직 기록이 없어요. 가운데 + 버튼으로 첫 기록을 남겨 보세요.</p>`;
 }
+/* ===== 아침 브리핑: 하루 첫 화면에서 오늘 미션을 짧게 소개 ===== */
+const BKEY="gull-brief",BDAY="gull-brief-day";
+let BR={mode:"tap",rest:true,praise:true,tip:true};
+try{BR={...BR,...JSON.parse(localStorage.getItem(BKEY)||"{}")}}catch(e){}
+let briefOpen=null, briefSpeaking=false, briefAutoTried=false;
+function briefDecide(){
+  if(briefOpen!==null)return;
+  const k=ymd(today());let last="";try{last=localStorage.getItem(BDAY)||""}catch(e){}
+  briefOpen=BR.mode!=="off"&&last!==k;
+  try{localStorage.setItem(BDAY,k)}catch(e){}
+}
+function briefData(){
+  const t=today(),D=dayTotals(),wk=weekMissions(D,weekStart(t)),tm=todayMission(D,wk),td=D[ymd(t)]||{};
+  const did=!!(td.run||td.bike||td.swim||td.weight);
+  const S=typeof seasonOf==="function"?seasonOf(t):null, r=goals.race||{};
+  const dd=r.date?Math.round((parseYmd(r.date)-t)/864e5):null;
+  const left=wk.list.filter(x=>!x.skip&&!x.done);
+  const h=new Date().getHours(), hi=h<11?"좋은 아침이에요":h<17?"좋은 오후예요":"좋은 저녁이에요";
+  const restDay=tm.care==="rest";
+  const leftTxt=left.length?left.map(x=>{const cnt=x.k==="weight",rem=Math.max(0,x.target-x.val);return `${x.n} ${cnt?rem+"회":fmt(rem,x.k==="swim"?1:0)+"km"}`}).join(" · "):"모두 완료 🎉";
+  const doneTxt=[td.run?`달리기 ${fmt(td.run,1)}km`:"",td.bike?`사이클 ${fmt(td.bike,1)}km`:"",td.swim?`수영 ${Math.round(td.swim).toLocaleString()}m`:"",td.weight?"웨이트":""].filter(Boolean).join(" · ");
+  return {t,tm,wk,did,S,dd,left,leftTxt,doneTxt,hi,restDay,raceName:(r.name||"대회")};
+}
+function briefSpeech(b){
+  const parts=[b.hi+"."];
+  if(b.did&&BR.praise) parts.push(`오늘은 벌써 ${b.doneTxt.replace(/ · /g,", ")}를 기록했어요. 잘했어요!`);
+  else { parts.push(`오늘 미션은 ${b.tm.h}.`); if(b.tm.li&&b.tm.li[0])parts.push(b.tm.li[0]+"."); else if(b.tm.b)parts.push(b.tm.b); }
+  parts.push(b.left.length?`이번 주 남은 미션은 ${b.leftTxt.replace(/ · /g,", ")}.`:"이번 주 운동 미션은 모두 끝냈어요.");
+  if(b.S)parts.push(`지금은 ${b.S.n}${b.dd!=null&&b.dd>=0?`, ${b.raceName.replace(/아이언맨\s*/,"")}까지 ${b.dd}일 남았어요`:""}.`);
+  return parts.join(" ").replace(/km/g,"킬로미터").replace(/(\d)m\b/g,"$1미터").replace(/[🎉✓]/g,"");
+}
+function briefVoice(){let V={name:"",rate:1.05,pitch:1,mute:false};try{V={...V,...JSON.parse(localStorage.getItem("gull-voice")||"{}")}}catch(e){}return V}
+function briefStop(){briefSpeaking=false;try{speechSynthesis.cancel()}catch(e){}renderBrief()}
+function briefPlay(auto){
+  if(!("speechSynthesis" in window))return;
+  const b=briefData(),V=briefVoice(),u=new SpeechSynthesisUtterance(briefSpeech(b));
+  u.lang="ko-KR";u.rate=V.rate||1.05;u.pitch=V.pitch||1;
+  try{const L=speechSynthesis.getVoices().filter(v=>/^ko/i.test(v.lang));const v=L.find(v=>v.name===V.name)||L.find(v=>v.localService)||L[0];if(v)u.voice=v}catch(e){}
+  u.onstart=()=>{briefSpeaking=true;renderBrief()};
+  u.onend=u.onerror=()=>{if(!briefSpeaking)return;briefSpeaking=false;briefHeard=true;renderBrief()};
+  try{speechSynthesis.cancel();speechSynthesis.speak(u)}catch(e){}
+  if(!auto){briefSpeaking=true;renderBrief()}
+}
+let briefHeard=false;
+function renderBrief(){
+  const el=$("#brief");if(!el)return;
+  briefDecide();
+  const again=$("#briefAgain");
+  if(BR.mode==="off"){el.hidden=true;$("#todayMission").hidden=false;if(again)again.hidden=true;return}
+  const b=briefData();
+  let show=briefOpen; if(show&&b.restDay&&!b.did&&!BR.rest)show=false;
+  el.hidden=!show;$("#todayMission").hidden=show;if(again)again.hidden=show;
+  if(!show)return;
+  const praise=b.did&&BR.praise;
+  el.classList.toggle("done",praise);
+  const canSpeak=BR.mode!=="text"&&("speechSynthesis" in window);
+  const head=praise?`<small>${esc(b.hi)}</small>오늘 미션 완료 ✓`:`<small>${esc(b.hi)} · 오늘은</small>${esc(b.tm.h)}`;
+  const lines=[];
+  if(praise)lines.push(`<li>✅ <span>오늘 기록 <b>${esc(b.doneTxt)}</b></span></li>`);
+  else if(b.tm.li&&b.tm.li[0])lines.push(`<li>👉 <span>${esc(b.tm.li[0])}</span></li>`);
+  else if(b.tm.b)lines.push(`<li>👉 <span>${esc(b.tm.b)}</span></li>`);
+  lines.push(`<li>📅 <span>이번 주 남은 미션 <b>${esc(b.leftTxt)}</b></span></li>`);
+  if(b.S)lines.push(`<li>🧭 <span>${esc(b.S.n)}${b.dd!=null&&b.dd>=0?` · ${esc(b.raceName.replace(/아이언맨\s*/,""))}까지 <b>D-${b.dd}</b>`:""}${BR.tip&&b.S.tip?`<br><span style="opacity:.75;font-size:13px">${esc(b.S.tip)}</span>`:""}</span></li>`);
+  el.innerHTML=`<div class="b-top"><span>☀ 오늘의 브리핑</span><button type="button" class="b-x" data-brief="close" aria-label="브리핑 닫기">×</button></div>
+    <h3 class="b-h">${head}</h3><ul>${lines.join("")}</ul>
+    ${briefSpeaking?`<p class="b-say"><span class="wave"><i></i><i></i><i></i><i></i></span>읽어 주는 중… ${esc(briefSpeech(b))}</p>`:""}
+    <div class="b-act">
+      ${canSpeak?(briefSpeaking?`<button type="button" class="b-play" data-brief="stop">■ 멈춤</button>`:`<button type="button" class="b-play" data-brief="play">▶ ${briefHeard?"다시 듣기":"듣기 (10초)"}</button>`):""}
+      ${briefHeard&&!briefSpeaking?`<button type="button" class="b-rec" data-brief="voice">🎤 말로 바로 기록하기</button>`:""}
+      <button type="button" class="b-rec" data-brief="${praise?"close":"add"}">${praise?"미션 보기":"✍ 기록하기"}</button>
+    </div>`;
+  if(BR.mode==="auto"&&canSpeak&&!briefAutoTried){briefAutoTried=true;setTimeout(()=>{try{briefPlay(true)}catch(e){}},600)}
+}
+document.addEventListener("click",e=>{
+  const a=e.target.closest("[data-brief]"),again=e.target.closest("#briefAgain");
+  if(again){briefOpen=true;renderBrief();return}
+  if(!a)return;const k=a.dataset.brief;
+  if(k==="play")briefPlay(false);
+  else if(k==="stop")briefStop();
+  else if(k==="close"){briefOpen=false;try{speechSynthesis.cancel()}catch(e){}briefSpeaking=false;renderBrief()}
+  else if(k==="add"){openSheet("add")}
+  else if(k==="voice"){briefOpen=false;renderBrief();startVoice()}
+});
+(function(){
+  const sync=()=>{const r=document.querySelector(`#briefMode input[value="${BR.mode}"]`);if(r)r.checked=true;
+    const x=(id,v)=>{const c=$("#"+id);if(c)c.checked=!!v};x("briefRest",BR.rest);x("briefPraise",BR.praise);x("briefTip",BR.tip)};
+  sync();
+  const save=()=>{try{localStorage.setItem(BKEY,JSON.stringify(BR))}catch(e){};renderBrief()};
+  document.addEventListener("change",e=>{const t=e.target;
+    if(t.name==="briefMode"){BR.mode=t.value;if(t.value!=="off")briefOpen=briefOpen||false;save()}
+    else if(t.id==="briefRest"){BR.rest=t.checked;save()}else if(t.id==="briefPraise"){BR.praise=t.checked;save()}else if(t.id==="briefTip"){BR.tip=t.checked;save()}});
+})();
 document.addEventListener("click",e=>{const r=e.target.closest(".hrec[data-log]");if(r&&logs.some(l=>l.id===r.dataset.log))openSheet("log",r.dataset.log)});
 
 /* ===== + 버튼: 짧게 = 선택 창, 길게 = 바로 말로 기록 ===== */
@@ -1989,7 +2117,7 @@ async function init(){
 }
 init();
 /* ===== 자동 업데이트: 새 버전이 올라오면 앱이 스스로 받아서 다시 열림 ===== */
-const APP_VERSION="20261205-174144";
+const APP_VERSION="20261206-150724";
 let swReg=null;
 if("serviceWorker" in navigator && location.protocol==="https:"){
   window.addEventListener("load",()=>navigator.serviceWorker.register("./sw.js",{updateViaCache:"none"}).then(r=>swReg=r).catch(()=>{}));
